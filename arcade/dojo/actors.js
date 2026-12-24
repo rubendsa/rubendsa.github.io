@@ -47,8 +47,8 @@ function kickArc(c,a,color){
   c.quadraticCurveTo(117,-30,34,-9)
   c.fillStyle=color;c.fill();c.restore()
 }
-export function drawActor(c,f,time,x,y,s,dir,gap=254){
-  const ink=inks[f.id],down=f.ko,walk=sat(abs(f.v)/186),up=sat(f.y/50)
+export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false){
+  const ink=inks[f.id],down=f.ko,walk=sat(abs(f.v)/186)*(1-sat(f.stun/.14)),up=sat(f.y/50)
   const progress=f.swing?1-f.left/f.duration:0
   const jab=f.swing===4?snap(progress,.306,.47):0
   const kick=f.swing===5?snap(progress,.402,.575):0
@@ -64,15 +64,15 @@ export function drawActor(c,f,time,x,y,s,dir,gap=254){
   const hip=[-5+jab*6+kick*7-wind*6,-67+offset*.56+grey*3]
   const shoulder=[9+lean+jab*24-kick*31-hit*28+guard*4-wind*8,-111+offset+grey*4]
   let head=shift(shoulder,7+jab*4-kick*5-hit*22,-27+guard*5+hit*6)
-  let back=[-47-30*stride-grey*3,-5-20*walk*max(0,cos(phase))]
-  let front=[34+29*stride+grey*7,-5-20*walk*max(0,-cos(phase))]
+  let back=[-54-27*stride-grey*5,-4.35-20*walk*max(0,cos(phase))]
+  let front=[38+27*stride+grey*7,-4.35-20*walk*max(0,-cos(phase))]
   back=mix(back,[-44,-32],up)
   front=mix(front,[18,-46],up)
-  back=mix(back,[-18,-5],chamber)
+  back=mix(back,[-18,-4.35],chamber)
   front=mix(front,[8,-58],chamber)
-  front=mix(front,[min(reach,104),-109+up*37],kick)
-  let guardFist=shift(shoulder,47+3*sway+grey*6,-15+walk*6*sin(phase)+grey*10)
-  let lead=shift(shoulder,22,-8+6*walk*cos(phase)+sway*1.3+grey*4)
+  front=mix(front,[min(reach,108),-109+up*36],kick)
+  let guardFist=shift(shoulder,50+3*sway+grey*5,-9+walk*6*sin(phase)+grey*8)
+  let lead=shift(shoulder,23,-17+6*walk*cos(phase)+sway*1.3+grey*4)
   guardFist=mix(guardFist,shift(shoulder,18,10),jab)
   lead=mix(lead,shift(shoulder,-8,9),wind)
   lead=mix(lead,[min(reach,107),-118+up*30],jab)
@@ -82,38 +82,42 @@ export function drawActor(c,f,time,x,y,s,dir,gap=254){
   lead=mix(lead,shift(shoulder,18,-14),guard)
   guardFist=mix(guardFist,shift(shoulder,34,24),hit)
   lead=mix(lead,shift(shoulder,-32,20),hit)
+  back=mix(back,[-65,-4.35],guard)
+  front=mix(front,[30,-4.35],guard)
   // Fold the limbs onto the plane as the fighter falls.
   back=mix(back,[0,6],down);front=mix(front,[9,-3],down)
   lead=mix(lead,[-5,-55],down)
   guardFist=mix(guardFist,[0,-165],down)
   head=mix(head,[5,-141],down)
   c.save();c.translate(x,y);c.scale(dir*s,s)
-  const shadow=c.createRadialGradient(0,0,0,0,0,1)
-  shadow.addColorStop(0,'#0004');shadow.addColorStop(1,'#0000')
-  c.save();c.translate(-down*60,0);c.scale(72-up*21+down*48,5-up)
-  c.fillStyle=shadow;c.fillRect(-1,-1,2,2);c.restore()
+  if(!trace){
+    const shadow=c.createRadialGradient(0,0,0,0,0,1)
+    shadow.addColorStop(0,'#0004');shadow.addColorStop(1,'#0000')
+    c.save();c.translate(-down*60,0);c.scale(72-up*21+down*48,5-up)
+    c.fillStyle=shadow;c.fillRect(-1,-1,2,2);c.restore()
+  }
   c.translate(0,-f.y-13*down);c.rotate(-down*PI/2)
-  if(jab>.16)swoosh(c,lead,-.10,76,ink,.39*jab)
-  if(kick>.19){
+  if(!trace&&jab>.16)swoosh(c,lead,-.10,76,ink,.39*jab)
+  if(!trace&&kick>.19){
     swoosh(c,front,-.39,82,ink,.28*kick)
     if(gap>113)kickArc(c,.32*kick,ink)
   }
-  if(abs(f.v)>255&&hit>.28)swoosh(c,hip,PI,69,ink,.19)
+  if(!trace&&abs(f.v)>255&&hit>.28)swoosh(c,hip,PI,69,ink,.19)
   function arm(to){
     const elbow=bend(shoulder,to,30,1-down*.89)
-    stroke(c,[shoulder,elbow,to],9.2,ink)
-    disk(c,to,5.3,ink)
+    stroke(c,[shoulder,elbow,to],8.3,ink)
+    disk(c,to,4.35,ink)
   }
   function leg(to,near){
     const knee=bend(hip,to,42,-1)
-    const toe=shift(to,near?9:7,near?kick*6:0)
-    stroke(c,[hip,knee,to,toe],10,ink)
+    const toe=shift(to,near?9:7,near?kick*3:0)
+    stroke(c,[hip,knee,to,toe],8.7,ink)
   }
   leg(back,false);arm(guardFist)
-  stroke(c,[hip,shoulder,head],10.8,ink)
+  stroke(c,[hip,shoulder,head],9.6,ink)
   leg(front,true);arm(lead)
-  disk(c,head,17.8,ink)
-  if(guard>.38){
+  disk(c,head,15.6,ink)
+  if(!trace&&guard>.38){
     c.globalAlpha=guard*.62;c.strokeStyle=ink;c.lineWidth=2
     c.beginPath();c.arc(12,-106,49,-.91,.65);c.stroke()
   }

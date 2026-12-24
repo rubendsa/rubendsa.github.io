@@ -124,3 +124,50 @@ dialog .footnote{color:#555}
 @media(max-width:424px){nav a{gap:2px;font-size:9px;letter-spacing:.04em}nav{gap:4px}.circle{width:30px;height:30px}h1{font-size:23px}}
 @media(max-width:360px){h1 img{display:none}h1{font-size:21px}}
 @media(max-height:560px) and (orientation:landscape){#versus{font-size:10vh}.meter{box-shadow:0 0 0 1px #fff,0 0 0 2px #222}#watch{font-size:17px}#base{padding-top:10px}.logline{top:calc(var(--header) + 2svh + 32px)}}
+
+/* The classic stage uses the floor as a high-contrast control strip. */
+.classic #base{color:#fafafa}
+.classic #base .cta{background:white;color:#0b0b0b}
+.classic #start p,.classic #label small{color:#bbb}
+.classic #start p b,.classic #teach kbd{border:1px solid #888}
+.classic #base #watch{color:#fff;background:transparent;border-color:#bbb}
+.classic .keys button,.classic #choices button{color:#fff;background:#292929;border-color:#666}
+.classic #base #choices button.predicted,.classic #base .keys button.down{color:#000!important;background:#fff!important}
+.classic #base .keys kbd{color:#fff;background:#444}
+.classic #base #choices button.predicted kbd{background:#ddd}
+.classic .question strong,.classic #base .link{color:#ddd}
+.classic #base button:focus-visible{outline-color:#eee}
+.classic #base .cta:focus-visible{outline:0;background:#ddd}
+.classic #base button:not(:disabled):active{filter:brightness(.85)}
+@media(hover:hover){
+ .classic #base #watch:hover,.classic .keys button:not(:disabled):hover,.classic #choices button:hover{background:#414141;color:white}
+ .classic #base .cta:not(:disabled):hover{background:#ddd}
+}
+
+/* Put transient coaching messages in the header, clear of jump arcs. */
+#toast{top:calc(var(--header)/2);transform:translate(-50%,-50%);z-index:6}
+@media(max-width:900px){
+ body:has(#toast:not([hidden])) h1{visibility:hidden}
+ #toast{left:var(--inset);transform:translateY(-50%);font-size:12px;padding:5px 9px}
+}
+@media(max-width:460px){
+ #toast{font-size:10px;max-width:calc(100vw - 205px);white-space:normal;padding:4px 6px}
+}
+/* Keep match results between the score and the fighters on deep stages. */
+#banner{top:31.5%;padding:1.2svh 5svh 1.8svh}
+#banner b{font-size:clamp(32px,7.6svh,82px)}
+#banner small{font-size:clamp(10px,1.65svh,16px)}
+@media(orientation:portrait){
+ #banner{top:32%;padding:9px 29px 14px}
+ #banner b{font-size:min(8vw,5.6svh)}
+}
+@media(orientation:portrait) and (max-width:560px){
+ #banner{top:33.8%}
+ #banner b{font-size:min(12vw,6.6svh)}
+}
+@media(max-height:600px) and (orientation:landscape){
+ body:has(#banner:not([hidden])) h1{visibility:hidden}
+ #banner{top:calc(var(--header)/2);left:var(--inset);transform:translateY(-50%);z-index:6;padding:3px 16px 4px;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
+ #banner b{font-size:clamp(15px,4.5vw,21px);display:inline-block;vertical-align:middle}
+ #banner small{font-size:9px;margin-right:10px}
+}

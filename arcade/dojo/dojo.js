@@ -1,5 +1,6 @@
-import {paint} from './landscape.js?v=2'
-import {drawActor,strike,effects} from './actors.js?v=2'
+import {faceoff} from './opening.js?v=3'
+import {paint} from './landscape.js?v=3'
+import {drawActor,strike,effects} from './actors.js?v=3'
 import {Match,moves,tick,limit} from './match.js'
 
 const {min,max,round,ceil,abs,random}=Math
@@ -12,32 +13,35 @@ const buffer=new Map()
 const keys=new Map(),store='stick-dojo-corrections-v1'
 let brain,match,phase='loading',automatic=false,stored=true,last=0,time=0,budget=0
 let floor,w,h,scale,center,zoom,shake=0,until=0,particles=[],finished=0,expiry=0
-let plain=false
-try{ plain=localStorage.getItem('stick-dojo-minimal')==='1' }catch{}
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
+let plain=true
+try{ plain=localStorage.getItem('stick-dojo-minimal')!=='0' }catch{}
 function arenaButton(){
-  const name=plain?'Use rooftop arena':'Use plain arena'
+  const name=plain?'Use rooftop arena':'Use classic arena'
   $('arena').title=name
   $('arena').setAttribute('aria-label',name)
-  $('arena').setAttribute('aria-pressed',String(plain))
+  $('arena').setAttribute('aria-pressed',String(!plain))
+  document.body.classList.toggle('classic',plain)
 }
 arenaButton()
 $('arena').onclick=()=>{
   plain=!plain;arenaButton();$('versus').hidden=phase!=='ready'||plain
   try{localStorage.setItem('stick-dojo-minimal',plain?'1':'0')}catch{}
-  paint(bg,ring.width,ring.height,floor*ring.height/h,scale*ring.height/h,plain)
+  shake=0
+  resize()
 }
 function resize(){
   const ratio=min(2.25,devicePixelRatio)
   w=ring.clientWidth;h=ring.clientHeight
   if(!w||!h)return
   floor=$('base').getBoundingClientRect().top
-  scale=min(h*.00204,w/348)
+  scale=min(h*.00210,w/401,max(0,(floor-document.querySelector('.hud').getBoundingClientRect().bottom-8)/246))
   for(let c of [ring,$('land')]){
     c.width=round(w*ratio);c.height=round(h*ratio)
   }
   paint(bg,ring.width,ring.height,floor*ratio,scale*ratio,plain)
   ctx.setTransform(ratio,0,0,ratio,0,0)
-  zoom=scale;center=0
+  zoom=scale
 }
 const modal=()=>!!document.querySelector('dialog[open]')
 function notice(text,sec=1.4){
@@ -187,7 +191,7 @@ function signal(event,d){
   }else if(event==='rival'){
     $('decision').textContent=(d.influence>=.5?'Learned':'Base')+' / '+moves[d.move]
   }else if(event==='hit'){
-    shake=d.guarded?1:d.strong?7:4
+    if(!plain)shake=d.guarded?1:d.strong?5:3
     strike(particles,d.x,d.y,d.dir,d.guarded,d.strong)
     if(!d.guarded&&d.combo>=3)notice((d.dir>0?'Black':'Grey')+' • '+d.combo+' hit combo',.8)
   }else if(event==='over'){
@@ -258,15 +262,25 @@ function controls(){
     act:active.has('guard')?6:active.has('kick')?5:active.has('punch')?4:active.has('jump')?3:0}
 }
 function draw(dt){
+  if(!(scale>0))return
   ctx.clearRect(0,0,w,h)
+  if(plain&&phase==='ready'){
+    faceoff(ctx,w,h,floor,reduced.matches?0:time)
+    return
+  }
   const [a,b]=match.players
   const fallSide=b.hp===0?1:a.hp===0?-1:0
-  const aimZoom=min(scale,w/(b.x-a.x+(fallSide?334:175)))
+  const aimZoom=min(scale,w/(b.x-a.x+(fallSide?334:155)))
   zoom=min(aimZoom,zoom+(aimZoom-zoom)*min(1,dt*18))
   let span=w/zoom/2,edge=max(0,limit+80-span)
   const focus=fallSide?(a.x+b.x)*.5+fallSide*49:max(-edge,min(edge,(a.x+b.x)*.5))
   center+=(focus-center)*min(1,dt*12)
-  if(!fallSide)center=max(b.x-span+83,min(center,a.x+span-83))
+  if(!fallSide)center=max(b.x-span+77,min(center,a.x+span-77))
+  else{
+    // Keep room for the outstretched arms as the loser falls.
+    const extent=78+96*min(1,finished*4.2)
+    center=max(b.x-span+(fallSide===1?extent:78),min(center,a.x+span-(fallSide===-1?extent:78)))
+  }
   const project=x=>(x-center)*zoom+w/2
   if(phase==='over'){
     finished+=dt
@@ -276,8 +290,30 @@ function draw(dt){
     }
   }
   ctx.save()
-  if(shake>.12){ctx.translate((random()-.5)*shake,(random()-.5)*shake);shake*=Math.exp(-17*dt)}
+  if(!plain&&!reduced.matches&&shake>.12){ctx.translate((random()-.5)*shake,(random()-.5)*shake);shake*=Math.exp(-17*dt)}
   const order=a.swing?[b,a]:[a,b]
+  if(plain&&!reduced.matches){
+    for(const f of order){
+      // Draw earlier states in world space, so panning leaves no false trails.
+      if(!f.trail)f.trail=[]
+      if(dt>0){
+        f.trail=f.trail.filter(p=>time-p.at<.105)
+        if((f.swing||f.stun>0||abs(f.v)>210||f.y>1)&&
+            (!f.trail.length||time-f.trail[f.trail.length-1].at>=.026)){
+          const {trail,...pose}=f
+          trail.push({...pose,at:time,gap:b.x-a.x})
+        }
+      }
+      for(const pose of f.trail){
+        const lag=time-pose.at
+        if(lag<.025)continue
+        ctx.save()
+        ctx.globalAlpha=.17*(1-lag/.105)
+        drawActor(ctx,pose,pose.at,project(pose.x),floor,zoom,pose.id?-1:1,pose.gap,true)
+        ctx.restore()
+      }
+    }
+  }
   for(const f of order)drawActor(ctx,f,time,project(f.x),floor,zoom,f.id?-1:1,b.x-a.x)
   effects(ctx,particles,project,floor,zoom,dt)
   ctx.restore()
@@ -302,7 +338,9 @@ function frame(now){
 }
 async function init(){
   resize()
-  new ResizeObserver(resize).observe(ring)
+  const layout=new ResizeObserver(resize)
+  layout.observe(ring)
+  layout.observe(document.querySelector('.hud'))
   const raw=await (await fetch('learn.wasm')).arrayBuffer()
   brain=(await WebAssembly.instantiate(raw)).instance.exports
   retrieve();reset()
