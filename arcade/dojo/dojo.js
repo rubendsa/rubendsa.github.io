@@ -1,5 +1,5 @@
-import {paint} from './landscape.js'
-import {drawActor,strike,effects,leaves} from './actors.js'
+import {paint} from './landscape.js?v=2'
+import {drawActor,strike,effects} from './actors.js?v=2'
 import {Match,moves,tick,limit} from './match.js'
 
 const {min,max,round,ceil,abs,random}=Math
@@ -12,16 +12,30 @@ const buffer=new Map()
 const keys=new Map(),store='stick-dojo-corrections-v1'
 let brain,match,phase='loading',automatic=false,stored=true,last=0,time=0,budget=0
 let floor,w,h,scale,center,zoom,shake=0,until=0,particles=[],finished=0,expiry=0
+let plain=false
+try{ plain=localStorage.getItem('stick-dojo-minimal')==='1' }catch{}
+function arenaButton(){
+  const name=plain?'Use rooftop arena':'Use plain arena'
+  $('arena').title=name
+  $('arena').setAttribute('aria-label',name)
+  $('arena').setAttribute('aria-pressed',String(plain))
+}
+arenaButton()
+$('arena').onclick=()=>{
+  plain=!plain;arenaButton();$('versus').hidden=phase!=='ready'||plain
+  try{localStorage.setItem('stick-dojo-minimal',plain?'1':'0')}catch{}
+  paint(bg,ring.width,ring.height,floor*ring.height/h,scale*ring.height/h,plain)
+}
 function resize(){
   const ratio=min(2.25,devicePixelRatio)
   w=ring.clientWidth;h=ring.clientHeight
   if(!w||!h)return
   floor=$('base').getBoundingClientRect().top
-  scale=min(h*.00182,w/385)
+  scale=min(h*.00204,w/348)
   for(let c of [ring,$('land')]){
     c.width=round(w*ratio);c.height=round(h*ratio)
   }
-  paint(bg,ring.width,ring.height,floor*ratio,scale*ratio)
+  paint(bg,ring.width,ring.height,floor*ratio,scale*ratio,plain)
   ctx.setTransform(ratio,0,0,ratio,0,0)
   zoom=scale;center=0
 }
@@ -61,7 +75,7 @@ function retrieve(){
 }
 function viewBook(){
   if(!brain)return
-  $('status').textContent=brain.count()?(stored?'Saved on this device. ':'Available for this session only. ')+brain.count()+' of '+brain.capacity()+' examples. Oldest lessons drop out when full.':'No lessons yet. During a match, press T or tap Teach Ember to give the rival its first correction.'
+  $('status').textContent=brain.count()?(stored?'Saved on this device. ':'Available for this session only. ')+brain.count()+' of '+brain.capacity()+' examples. Oldest lessons drop out when full.':'No lessons yet. During a match, press T or tap Teach Grey to give the rival its first correction.'
   const rows=memory(),counts=moves.map(()=>0)
   for(let i=8;i<rows.length;i+=9)counts[rows[i]]++
   $('distribution').innerHTML=moves.map((m,i)=>'<div><span>'+m+'</span><i style="width:'+counts[i]*100/max(1,...counts)+'%"></i><b>'+counts[i]+'</b></div>').join('')
@@ -86,7 +100,7 @@ $('save').onclick=()=>{
   for(let i=0;i<bytes.length;i+=9)examples.push([...bytes.slice(i,i+9)])
   const json={version:1,actions:moves,columns:['distance','self_wall','opponent_wall','health','opponent_health','incoming_attack','opponent_in_air','opponent_guard','action_index'],featureScale:255,examples}
   const url=URL.createObjectURL(new Blob([JSON.stringify(json)],{type:'application/json'}))
-  const a=document.createElement('a');a.href=url;a.download='ember-lessons.json';a.click()
+  const a=document.createElement('a');a.href=url;a.download='stick-dojo-lessons.json';a.click()
   setTimeout(()=>URL.revokeObjectURL(url),2500)
 }
 function release(){
@@ -104,12 +118,13 @@ window.addEventListener('blur',release)
 
 function switchTo(p){
   phase=p
+  $('versus').hidden=p!=='ready'||plain
   $('label').hidden=p!=='teaching'
   $('start').hidden=p!=='ready'&&p!=='over'
   $('pad').hidden=p!=='fight'
   $('banner').hidden=p!=='over'
   $('teach').disabled=false
-  $('teach').querySelector('span').innerHTML='Teach Ember <kbd>T</kbd>'
+  $('teach').querySelector('span').innerHTML='Teach Grey <kbd>T</kbd>'
   if(p!=='fight')release()
 }
 function reset(){
@@ -117,7 +132,7 @@ function reset(){
   match.useLessons=$('trained').checked
   particles=[];until=0;shake=0;finished=0;budget=0
   $('fight').firstChild.textContent='Fight'
-  $('note').innerHTML='Fight Ember. Press <b>T</b> to pause and teach your rival a move.'
+  $('note').innerHTML='Press <b>T</b> during a fight to teach Grey a move.'
   $('decision').textContent=''
   $('toast').hidden=true
   center=0;zoom=scale
@@ -136,7 +151,7 @@ function begin(v){
 }
 $('fight').onclick=()=>begin(false)
 $('watch').onclick=()=>begin(true)
-$('auto').onclick=()=>{setAuto(!automatic);notice(automatic?'Auto spar • Ink vs Ember':'You control Ink')}
+$('auto').onclick=()=>{setAuto(!automatic);notice(automatic?'Auto spar • Black vs Grey':'You control Black')}
 function ask(){
   if(!brain)return
   if(phase==='ready')begin(false)
@@ -166,7 +181,7 @@ moves.forEach((m,i)=>{
 function signal(event,d){
   if(event==='teach'){
     switchTo('teaching')
-    $('choice').textContent='Ember chose '+moves[d]+'. Your call?'
+    $('choice').textContent='Grey chose '+moves[d]+'. Your call?'
     Array.from($('choices').children).forEach((b,i)=>b.classList.toggle('predicted',d===i))
     $('toast').hidden=true
   }else if(event==='rival'){
@@ -174,11 +189,11 @@ function signal(event,d){
   }else if(event==='hit'){
     shake=d.guarded?1:d.strong?7:4
     strike(particles,d.x,d.y,d.dir,d.guarded,d.strong)
-    if(!d.guarded&&d.combo>=3)notice((d.dir>0?'Ink':'Ember')+' • '+d.combo+' hit combo',.8)
+    if(!d.guarded&&d.combo>=3)notice((d.dir>0?'Black':'Grey')+' • '+d.combo+' hit combo',.8)
   }else if(event==='over'){
     switchTo('over')
     $('banner').firstElementChild.textContent=d.ko?'Knockout':'Time'
-    $('banner').lastElementChild.textContent=d.winner===0?'Draw':d.winner===1?'Ink wins':'Ember wins'
+    $('banner').lastElementChild.textContent=d.winner===0?'Draw':d.winner===1?'Black wins':'Grey wins'
     $('fight').firstChild.textContent='Rematch'
     $('note').textContent=match.nLessons+' lesson'+(match.nLessons===1?'':'s')+' this round • '+match.used+' AI move'+(match.used===1?'':'s')+' changed by lessons'
     $('toast').hidden=true
@@ -246,11 +261,12 @@ function draw(dt){
   ctx.clearRect(0,0,w,h)
   const [a,b]=match.players
   const fallSide=b.hp===0?1:a.hp===0?-1:0
-  const aimZoom=min(scale,w/(b.x-a.x+(fallSide?334:188)))
-  zoom+=(aimZoom-zoom)*min(1,dt*18)
+  const aimZoom=min(scale,w/(b.x-a.x+(fallSide?334:175)))
+  zoom=min(aimZoom,zoom+(aimZoom-zoom)*min(1,dt*18))
   let span=w/zoom/2,edge=max(0,limit+80-span)
   const focus=fallSide?(a.x+b.x)*.5+fallSide*49:max(-edge,min(edge,(a.x+b.x)*.5))
   center+=(focus-center)*min(1,dt*12)
+  if(!fallSide)center=max(b.x-span+83,min(center,a.x+span-83))
   const project=x=>(x-center)*zoom+w/2
   if(phase==='over'){
     finished+=dt
@@ -259,11 +275,10 @@ function draw(dt){
       if(p.hp===0)p.ko=min(1,finished*3.7)
     }
   }
-  leaves(ctx,w,h,floor,time)
   ctx.save()
   if(shake>.12){ctx.translate((random()-.5)*shake,(random()-.5)*shake);shake*=Math.exp(-17*dt)}
   const order=a.swing?[b,a]:[a,b]
-  for(const f of order)drawActor(ctx,f,time,project(f.x),floor,zoom,f.id?-1:1)
+  for(const f of order)drawActor(ctx,f,time,project(f.x),floor,zoom,f.id?-1:1,b.x-a.x)
   effects(ctx,particles,project,floor,zoom,dt)
   ctx.restore()
   particles=particles.filter(p=>p.life>0)
