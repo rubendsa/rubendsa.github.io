@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#08101c">
+  <meta name="description" content="Volt takes on Flare in a slow-motion Newton Steel simulation. Switch between OVRTX and Newton GL at the same frame.">
+  <title>Cyclone • Cinema</title>
+  <link rel="icon" href="../mark.svg">
+  <link rel="preload" href="../fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../base.css">
+  <link rel="stylesheet" href="cinema.css">
+  <script src="cinema.js" defer></script>
+</head>
+<body>
+<header>
+  <h1><a href="../"><img src="../mark.svg" alt=""><span>Cyclone</span></a><small>Cinema</small></h1>
+  <nav aria-label="Play"><a href="../">Spin battle <span aria-hidden="true">↗</span></a><a href="../dojo/">Stick Dojo <span aria-hidden="true">↗</span></a></nav>
+</header>
+<main>
+  <section id="player" aria-label="Cyclone movie player">
+    <div class="strip">
+      <h2><span>Volt</span><i>vs</i><span>Flare</span></h2>
+      <div class="switch" role="group" aria-label="Renderer">
+        <button id="rtx" type="button" aria-pressed="true" title="OVRTX at 24 samples per pixel">OVRTX <small>24 SPP</small></button>
+        <button id="gl" type="button" aria-pressed="false">Newton GL</button>
+      </div>
+    </div>
+    <div class="screen" id="screen">
+      <video id="a" controls muted playsinline preload="metadata" poster="poster.webp" src="rtx.mp4" aria-label="OVRTX film of Volt and Flare spinning in a bowl"></video>
+      <video id="b" muted playsinline preload="none" src="gl.mp4" aria-label="Newton GL film of Volt and Flare spinning in a bowl" aria-hidden="true"></video>
+      <div id="splash" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3L21 12L6 21Z"/></svg></div>
+      <p id="status" role="status" hidden></p>
+    </div>
+    <div id="transport" hidden>
+      <div id="timeline">
+        <div id="markers" aria-hidden="true"></div>
+        <input id="track" type="range" min="0" max="299" step="1" value="0" aria-label="Movie frame">
+      </div>
+      <div class="buttons">
+        <button id="toggle" type="button" aria-label="Play" title="Play (Space)">
+          <svg id="run" viewBox="0 0 24 24"><path d="M6 3L21 12L6 21Z"/></svg>
+          <svg id="stop" viewBox="0 0 24 24" hidden><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg>
+          <svg id="again" viewBox="0 0 24 24" hidden><path fill="none" stroke="currentColor" stroke-width="2.4" d="M5 12a7 7 0 1 0 2-5M2 6h6V0"/></svg>
+        </button>
+        <button type="button" id="prev" aria-label="Previous frame" title="Previous frame (←)">
+          <svg viewBox="0 0 24 24"><path d="M4 4h2.6v16H4zM20 4v16L8 12z"/></svg>
+        </button>
+        <button type="button" id="next" aria-label="Next frame" title="Next frame (→)">
+          <svg viewBox="0 0 24 24"><path d="M17.4 4H20v16h-2.6zM4 4v16l12-8z"/></svg>
+        </button>
+        <div class="readout"><b id="elapsed">0:00</b> / 0:10</div>
+        <button type="button" id="impact" title="Jump to the next direct impact (I)">
+          <svg viewBox="0 0 16 16"><path d="M8 1l7 7-7 7-7-7z"/></svg> Next impact
+        </button>
+        <div class="counter"><em>Frame</em> <b id="frame">000</b><span> / 299</span></div>
+        <button type="button" id="full" aria-label="Full screen" title="Full screen (F)">
+          <svg viewBox="0 0 24 24"><path id="wide" d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+  <footer>
+    <strong>Isaac Lab 3.1</strong>
+    <p>Both views show the same 2.5-second Newton Steel simulation at ¼ speed. The browser game uses its own arcade model.</p>
+  </footer>
+</main>
+</body>
+</html>

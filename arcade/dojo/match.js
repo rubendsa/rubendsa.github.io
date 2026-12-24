@@ -1,0 +1,134 @@
+// Fixed-rate, side-on combat simulation. Both players face the opponent.
+export const moves=['Wait','Approach','Retreat','Jump','Punch','Kick','Guard']
+export const limit=372, tick=1/120
+const {abs,min,max,sign,random}=Math
+const clamp=x=>min(limit,max(-limit,x))
+function create(id){
+  return {id,x:id?127:-127,y:0,v:0,vy:0,hp:100,left:0,duration:0,stun:0,guard:false,block:0,ko:0,phase:id*1.5,swing:0,hit:false,delay:0,plan:0,combo:0,comboTime:0,jumpGate:false}
+}
+export function inputs(a,b){
+  return [abs(a.x-b.x)/550,abs(a.x)/limit,abs(b.x)/limit,a.hp/100,b.hp/100,b.swing===4?.5:b.swing===5?1:0,b.y>0?1:0,b.guard?1:0]
+}
+// Initial rule policy, used for the sparring partner and unseen observations.
+function fallback(a,b){
+  const gap=abs(a.x-b.x),r=random()
+  if(gap>175)return r<.94?1:3
+  if(b.swing && !b.hit && gap<143 && r<.64)return 6
+  if(b.y>12 && gap<130)return r<.50?2:6
+  if(gap>128)return r<.76?1:r<.85?3:r<.95?5:0
+  if(b.guard)return r<.42?5:r<.66?2:4
+  if(gap>100)return r<.5?5:r<.78?1:r<.9?6:2
+  return r<.38?4:r<.62?5:r<.77?6:r<.87?2:r<.94?3:0
+}
+function ready(f){return !f.swing&&f.stun<=0&&f.y<=.01}
+function plan(f,m){
+  f.plan=m;f.jumpGate=false
+  f.delay=([.19,.205,.22,.45,.395,.572,.32])[m]+random()*.05
+}
+function attack(f,m){
+  f.swing=m;f.duration=m===4?.336:.502;f.left=f.duration;f.hit=false;f.guard=false
+}
+function move(a,b,input,dt){
+  let face=a.id?-1:1,blocked=a.stun>0
+  a.stun=max(0,a.stun-dt)
+  a.comboTime-=dt;if(a.comboTime<=0)a.combo=0
+  if(a.swing && (a.left-=dt)<=0){a.swing=0;a.hit=false}
+  a.guard=false
+  if(!blocked){
+    let q=0
+    let act=input?input.act:a.plan
+    if(!a.swing){
+      if(act===6 && !a.y)a.guard=true
+      else if(act===4||act===5)attack(a,act)
+      else{
+        if(act===3&&!a.y&&!a.jumpGate){a.vy=462;a.jumpGate=true}
+        q=input?input.walk:act===1?face:act===2?-face:0
+      }
+      if(act!==3)a.jumpGate=false
+    }
+    let speed=q*229
+    let acc=a.y?.045:.245
+    if(a.swing&&a.left>a.duration*.68)speed=face*(a.swing===5?84:56)
+    if(!a.guard)a.v+=(speed-a.v)*acc
+    else a.v*=.71
+  }else a.v*=.922
+  a.x=clamp(a.x+a.v*dt)
+  a.vy-=1270*dt;a.y+=a.vy*dt
+  if(a.y<0){a.y=0;a.vy=0}
+  a.phase+=a.v*dt*.046*face
+  a.block+=((a.guard?1:0)-a.block)*.27
+}
+function contact(a,b){
+  if(!a.swing||a.hit)return
+  const strong=a.swing===5,phase=1-a.left/a.duration
+  if(phase<(strong?.397:.289)||phase>(strong?.58:.46))return
+  const gap=abs(a.x-b.x)
+  if(gap>(strong?137:122)||b.y-a.y>67||a.y-b.y>47)return
+  a.hit=true
+  return {a,b,strong,guarded:b.guard}
+}
+export class Match {
+  constructor(brain,signal){
+    this.brain=brain;this.signal=signal;this.players=[create(0),create(1)]
+    this.clock=60;this.ask=false;this.frozen=false;this.hitStop=0;this.end=false
+    this.useLessons=true;this.nLessons=0;this.used=0
+  }
+  commit(action){
+    if(!this.frozen)return
+    const [a,b]=this.players
+    if(action!==null&&action>=0&&action<moves.length){
+      this.brain.observe(...inputs(b,a))
+      this.brain.teach(action)
+      this.nLessons++
+    }
+    plan(b,action??this.suggestion)
+    this.ask=false;this.frozen=false
+  }
+  advance(dt,controls,auto){
+    if(this.frozen||this.end)return
+    if(this.hitStop>0){this.hitStop-=dt;return}
+    let [a,b]=this.players
+    b.delay-=dt;a.delay-=dt
+    // Intervene before a move, keeping the exact same observation for labeling.
+    if(ready(b)&&(b.delay<=0||this.ask)){
+      const rule=fallback(b,a)
+      this.brain.observe(...inputs(b,a))
+      this.suggestion=this.useLessons?this.brain.predict(rule):rule
+      const influence=this.useLessons?this.brain.influence():0
+      if(this.ask){
+        this.frozen=true
+        this.signal('teach',this.suggestion);return
+      }
+      if(this.suggestion!==rule)this.used++
+      plan(b,this.suggestion)
+      this.signal('rival',{move:b.plan,influence,rule})
+    }
+    if(auto && ready(a)&&a.delay<=0)plan(a,fallback(a,b))
+    this.clock=max(0,this.clock-dt)
+    if(!ready(b)&&b.delay<=0)b.plan=0
+    if(auto&&!ready(a)&&a.delay<=0)a.plan=0
+    move(a,b,auto?null:controls,dt);move(b,a,null,dt)
+    if(b.x-a.x<58){
+      a.x=min(limit-58,clamp((a.x+b.x)/2-29));b.x=a.x+58
+    }
+    // Test both attacks before recoil so simultaneous hits are possible.
+    let collisions=[contact(a,b),contact(b,a)].filter(Boolean)
+    for(let {a:src,b:dst,strong,guarded} of collisions){
+      let dir=src.id?-1:1
+      dst.hp=max(0,dst.hp-(guarded?(strong?3:1):strong?16:10))
+      dst.v=dir*(guarded?117:strong?555:339)
+      src.v=-dir*(guarded?96:64)
+      if(!guarded){
+        dst.stun=strong?.245:.168
+        dst.swing=0;dst.left=0;dst.hit=false;dst.plan=0;dst.delay=0
+        if(strong)dst.vy=max(128,dst.vy)
+        src.combo++;src.comboTime=.83
+      }
+      this.hitStop=guarded?.032:strong?.083:.054
+      this.signal('hit',{x:dst.x-21*dir,y:-dst.y-(strong?106:114),dir,strong,guarded,combo:src.combo})
+    }
+    if(a.hp===0||b.hp===0||this.clock<=0){
+      this.end=true;this.signal('over',{winner:sign(a.hp-b.hp),ko:this.clock>0})
+    }
+  }
+}

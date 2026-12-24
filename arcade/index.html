@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cyclone • Spin battle</title>
+<meta name="description" content="Launch Volt into a head-to-head spinning top duel. Pick a line and time a single burst. A WebAssembly arcade game.">
+<meta name="theme-color" content="#08101c"><link rel="icon" href="mark.svg">
+<link rel="preload" href="fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="cyclone.css">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Cyclone · Spin battle">
+<meta property="og:description" content="Launch Volt into a head-to-head spinning top duel. Pick a line and time a single burst. A WebAssembly arcade game.">
+<meta property="og:image" content="https://rubendsa.me/arcade/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+</head><body>
+<header><h1><img src="mark.svg" alt=""><span>CYCLONE</span></h1>
+<nav><a href="cinema/" id="film" aria-label="Watch Newton film"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6 3L21 12 6 21Z"/></svg><b>Film</b></a><a href="dojo/">Stick Dojo <span>↗</span></a><button class="circle" id="help" aria-label="How to play">?</button><button class="circle" id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg></button></nav>
+</header>
+<main id="game" aria-label="Spin battle arena">
+<div class="round"><b id="round">Round 01</b><small>First to 2</small></div>
+<div id="stage"><div id="scene"></div><canvas id="fx"></canvas></div>
+<section id="volt" class="fighter"><div class="tag">P1 &nbsp; / &nbsp; You</div><div class="name">Volt</div>
+<div class="meter"><i></i></div><div class="stats"><strong>Ready</strong><div class="score"><i></i><i></i></div></div></section>
+<section id="flare" class="fighter"><div class="tag">CPU &nbsp; / &nbsp; Rival</div><div class="name">Flare</div>
+<div class="meter"><i></i></div><div class="stats"><strong>Ready</strong><div class="score"><i></i><i></i></div></div></section>
+<div id="result" role="status" hidden><div class="tag" id="report"></div><b id="winner"></b><span id="record"></span></div>
+<div id="controls">
+ <div class="aim"><span class="instructions">Launch angle</span><div><button id="less" aria-label="Lower angle">−</button><output id="angle">0°</output><button id="more" aria-label="Raise angle">+</button></div></div>
+ <button id="go" class="cta" disabled><i id="fill"></i><span id="action">Loading…</span></button>
+ <div class="aux"><span id="hint">Release at full power</span><small id="tip">or hold <kbd>Space</kbd></small></div>
+</div>
+</main>
+<dialog id="guide">
+<div class="kicker">Cyclone &nbsp; / &nbsp; Spin battle</div>
+<h2>How to play</h2>
+<p>You launch <b>Volt</b>, the blue top. Drain Flare’s spin before yours runs out. Take two rounds to win.</p>
+<ol><li><b>Aim</b> by dragging on the bowl or pressing ← and →. A sharper angle sends you around the rim.</li>
+<li><b>Hold</b> the launch button or Space. Release near full charge for a stronger start.</li>
+<li><b>Burst</b> once per round to dash toward Flare. Time it just before a collision to steal the advantage.</li></ol>
+<p class="footnote">The arcade model runs locally in WebAssembly. <a href="cinema/">Watch the Newton physics film ↗</a></p>
+<button class="cta close">Got it</button></dialog>
+<dialog id="break"><div class="kicker">Time out</div><h2>Paused</h2><button class="cta close">Resume</button><button class="minor" id="restart">Restart match</button></dialog>
+<script type="module" src="spin.js"></script>
+</body></html>

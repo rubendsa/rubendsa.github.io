@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stick Dojo • Train your rival</title>
+<meta name="theme-color" content="#f8efd9"><meta name="description" content="Fight Ember and teach your rival to fight back. A stick figure martial arts game with human-in-the-loop imitation learning in WebAssembly.">
+<link rel="icon" href="seal.svg"><link rel="preload" href="../fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../base.css"><link rel="stylesheet" href="dojo.css"><meta property="og:type" content="website">
+<meta property="og:title" content="Stick Dojo · Train your rival">
+<meta property="og:description" content="Fight Ember and teach your rival to fight back. A stick figure martial arts game with human-in-the-loop imitation learning in WebAssembly.">
+<meta property="og:image" content="https://rubendsa.me/arcade/dojo/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<canvas id="land"></canvas><canvas id="ring" aria-label="Martial arts platform"></canvas>
+<header><h1><img src="seal.svg" alt=""><span>Stick Dojo</span></h1>
+<nav><a href="../">Cyclone <span>↗</span></a>
+<button class="circle" id="help" aria-label="How to play">?</button>
+<button class="circle" id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg></button></nav>
+</header>
+<main id="game">
+ <section class="hud">
+  <div class="player"><div><b>Ink</b><small id="pilot">You</small><output>100</output></div><div class="meter"><i></i><em></em></div></div>
+  <div id="clock">60</div>
+  <div class="player"><div><b>Ember</b><small>AI rival</small><output>100</output></div><div class="meter"><i></i><em></em></div></div></div>
+ </section>
+ <div class="logline"><span id="decision"></span><button id="memory"><span id="size">0</span> lessons <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 18V9m7 9V4m7 14v-6"/></svg></button></div>
+ <div id="toast" hidden role="status"></div>
+ <div id="banner" hidden role="status"><small>Time</small><b>Knockout</b></div>
+ <div id="base">
+   <div id="start">
+    <button class="cta" id="fight" disabled><span>Loading…</span></button>
+    <button id="watch" disabled>Auto spar</button>
+    <p id="note">Fight Ember. Press <b>T</b> to pause and teach your rival a move.</p>
+   </div>
+   <div id="pad" hidden>
+    <div class="keys" id="move">
+      <button data-key="left" aria-label="Move left"><svg viewBox="0 0 32 32" width="26" height="26"><path d="M15 5L4 16l11 11M5 16h23"/></svg><kbd>A</kbd></button>
+      <button data-key="right" aria-label="Move right"><svg viewBox="0 0 32 32" width="26" height="26"><path d="M17 5l11 11-11 11M27 16H4"/></svg><kbd>D</kbd></button>
+      <button data-key="jump">Jump<kbd>W</kbd></button>
+    </div>
+    <div class="lesson">
+     <button class="cta" id="teach"><span>Teach Ember <kbd>T</kbd></span></button>
+     <button class="link" id="auto">Auto spar</button>
+    </div>
+    <div class="keys" id="strikes">
+      <button data-key="guard">Guard<kbd>S</kbd></button>
+      <button data-key="punch">Punch<kbd>J</kbd></button>
+      <button data-key="kick">Kick<kbd>K</kbd></button>
+    </div>
+   </div>
+   <div id="label" hidden>
+    <div class="question"><strong>Teach Ember</strong> <span id="choice"></span> <button id="skip">Skip ↗</button></div>
+    <div id="choices"></div>
+    <small>Select the move Ember should use here. Your correction applies immediately.</small>
+   </div>
+ </div>
+</main>
+<dialog id="guide">
+<div class="kicker">Stick Dojo &nbsp; / &nbsp; Field guide</div>
+<h2>Fight &amp; teach</h2>
+<p>Fight as <b>Ink</b>. Bring Ember’s health to zero, or lead when the 60 seconds run out.</p>
+<p><b>A / D</b> move, <b>W</b> jumps, <b>S</b> guards. <b>J</b> is a fast punch and <b>K</b> is a longer kick. You can also use the arrows and on-screen buttons.</p>
+<p><b>Teach Ember</b> or <b>T</b> pauses at the rival’s next decision. Pick a move and Ember performs it. The learner saves your correction and applies it in similar situations. Use <b>Auto spar</b> to watch the fighters and focus on coaching.</p>
+<p class="footnote">Training stays in this browser. Open Lessons to review, export, or clear what you taught.</p>
+<button class="cta close">Got it</button>
+</dialog>
+<dialog id="book">
+<div class="kicker">Ember &nbsp; / &nbsp; Local policy</div>
+<h2>Lessons</h2>
+<p id="status"></p>
+<div id="distribution"></div>
+<label id="using"><input type="checkbox" id="trained" checked> Use lessons during fights</label>
+<p class="footnote" id="compare">Turn this off to face the original rival without erasing any lessons.</p>
+<p class="footnote">DAgger-style imitation learning combines your corrections from every round. The WebAssembly learner compares distance, wall pressure, health and Ink’s current move. Recent nearby lessons carry more weight. In unfamiliar situations Ember uses its starting rules.</p>
+<div class="files"><button id="save">Export lessons</button><button id="erase">Clear all</button></div>
+<button class="cta close">Back to match</button>
+</dialog>
+<dialog id="stop"><div class="kicker">Stick Dojo</div><h2>Paused</h2><button class="cta close">Resume</button><button class="minor" id="restart">New match</button></dialog>
+<script type="module" src="dojo.js"></script>
+</body></html>
