@@ -16,7 +16,7 @@ const keys=new Map(),store='stick-dojo-corrections-v1'
 let brain,match,phase='loading',automatic=false,stored=true,last=0,time=0,budget=0
 let floor,w,h,scale,center,zoom,shake=0,until=0,particles=[],finished=0,expiry=0
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
-let stage='summit',alternate='line',plain=true
+let stage='line',alternate='line',plain=true
 const stageKey='stick-dojo-stage-v6'
 try{
   const chosen=localStorage.getItem(stageKey)
@@ -24,6 +24,10 @@ try{
   const lastStage=localStorage.getItem('stick-dojo-alternate')
   if(['line','street','roof'].includes(lastStage))alternate=lastStage
 }catch{}
+// A shared arena link overrides this visit only. Keep saved choices and lessons.
+const stageLinks=new Map([['grey','line'],['summit','summit'],['street','street'],['rooftop','roof']])
+const linkedStage=stageLinks.get(new URLSearchParams(location.search).get('stage'))
+if(linkedStage)stage=linkedStage
 function setStage(value,save=true){
   stage=value
   plain=stage!=='roof'
