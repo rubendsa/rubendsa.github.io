@@ -4,7 +4,7 @@ export const limit=372, tick=1/120
 const {abs,min,max,sign,random}=Math
 const clamp=x=>min(limit,max(-limit,x))
 function create(id){
-  return {id,x:id?127:-127,y:0,v:0,vy:0,hp:100,left:0,duration:0,stun:0,guard:false,block:0,ko:0,phase:id*1.5,swing:0,hit:false,delay:0,plan:0,combo:0,comboTime:0,jumpGate:false}
+  return {id,x:id?127:-127,y:0,v:0,vy:0,hp:100,left:0,duration:0,stun:0,guard:false,block:0,ko:0,phase:id*1.5,swing:0,hit:false,delay:0,plan:0,combo:0,comboTime:0,punches:0,style:0,dash:0,cooldown:0,jumpGate:false}
 }
 export function inputs(a,b){
   return [abs(a.x-b.x)/550,abs(a.x)/limit,abs(b.x)/limit,a.hp/100,b.hp/100,b.swing===4?.5:b.swing===5?1:0,b.y>0?1:0,b.guard?1:0]
@@ -26,18 +26,26 @@ function plan(f,m){
   f.delay=([.19,.205,.22,.45,.395,.572,.32])[m]+random()*.05
 }
 function attack(f,m){
-  f.swing=m;f.duration=m===4?.336:.502;f.left=f.duration;f.hit=false;f.guard=false
+  // The seven policy actions stay unchanged. A successful jab opens a follow-up.
+  f.style=m===4?f.punches:0
+  f.swing=m;f.duration=m===4?[.306,.296,.43][f.style]:.502;f.left=f.duration;f.hit=false;f.guard=false
 }
-function move(a,b,input,dt){
+function move(a,b,input,dt,signal){
   let face=a.id?-1:1,blocked=a.stun>0
   a.stun=max(0,a.stun-dt)
-  a.comboTime-=dt;if(a.comboTime<=0)a.combo=0
+  a.comboTime-=dt;if(a.comboTime<=0){a.combo=0;a.punches=0}
+  a.cooldown=max(0,a.cooldown-dt);a.dash=max(0,a.dash-dt)
   if(a.swing && (a.left-=dt)<=0){a.swing=0;a.hit=false}
   a.guard=false
   if(!blocked){
     let q=0
     let act=input?input.act:a.plan
-    if(!a.swing){
+    if(input?.dash&&!a.cooldown&&!a.swing&&!a.y){
+      a.dash=.126;a.cooldown=.42;a.v=face*input.dash*748
+      signal('dash',{x:a.x,dir:Math.sign(a.v),id:a.id})
+    }
+    if(a.dash&&act>=3&&a.dash<.085){a.dash=0;a.v*=.36}
+    if(!a.swing&&!a.dash){
       if(act===6 && !a.y)a.guard=true
       else if(act===4||act===5)attack(a,act)
       else{
@@ -48,24 +56,28 @@ function move(a,b,input,dt){
     }
     let speed=q*229
     let acc=a.y?.045:.245
-    if(a.swing&&a.left>a.duration*.68)speed=face*(a.swing===5?84:56)
-    if(!a.guard)a.v+=(speed-a.v)*acc
+    if(a.swing&&a.left>a.duration*.68)speed=face*(a.swing===5?84:[86,190,212][a.style])
+    if(a.dash)a.v*=.988
+    else if(!a.guard)a.v+=(speed-a.v)*acc
     else a.v*=.71
   }else a.v*=.922
   a.x=clamp(a.x+a.v*dt)
   a.vy-=1270*dt;a.y+=a.vy*dt
-  if(a.y<0){a.y=0;a.vy=0}
+  if(a.y<0){
+    if(a.vy < -275)signal('land',{x:a.x,dir:face,id:a.id})
+    a.y=0;a.vy=0
+  }
   a.phase+=a.v*dt*.046*face
   a.block+=((a.guard?1:0)-a.block)*.27
 }
 function contact(a,b){
   if(!a.swing||a.hit)return
-  const strong=a.swing===5,phase=1-a.left/a.duration
+  const rise=a.swing===4&&a.style===2,strong=a.swing===5||rise,phase=1-a.left/a.duration
   if(phase<(strong?.397:.289)||phase>(strong?.58:.46))return
   const gap=abs(a.x-b.x)
   if(gap>(strong?137:122)||b.y-a.y>67||a.y-b.y>47)return
   a.hit=true
-  return {a,b,strong,guarded:b.guard}
+  return {a,b,strong,rise,guarded:b.guard}
 }
 export class Match {
   constructor(brain,signal){
@@ -107,25 +119,29 @@ export class Match {
     this.clock=max(0,this.clock-dt)
     if(!ready(b)&&b.delay<=0)b.plan=0
     if(auto&&!ready(a)&&a.delay<=0)a.plan=0
-    move(a,b,auto?null:controls,dt);move(b,a,null,dt)
+    move(a,b,auto?null:controls,dt,this.signal);move(b,a,null,dt,this.signal)
     if(b.x-a.x<58){
       a.x=min(limit-58,clamp((a.x+b.x)/2-29));b.x=a.x+58
+      for(const p of [a,b])if(p.dash){p.dash=0;p.v=0}
     }
     // Test both attacks before recoil so simultaneous hits are possible.
     let collisions=[contact(a,b),contact(b,a)].filter(Boolean)
-    for(let {a:src,b:dst,strong,guarded} of collisions){
+    for(let {a:src,b:dst,strong,rise,guarded} of collisions){
       let dir=src.id?-1:1
       dst.hp=max(0,dst.hp-(guarded?(strong?3:1):strong?16:10))
-      dst.v=dir*(guarded?117:strong?555:339)
+      dst.dash=0
+      dst.v=dir*(guarded?117:rise?427:strong?555:315)
       src.v=-dir*(guarded?96:64)
       if(!guarded){
-        dst.stun=strong?.245:.168
+        dst.stun=rise?.345:strong?.245:.168
+        dst.combo=0;dst.punches=0
         dst.swing=0;dst.left=0;dst.hit=false;dst.plan=0;dst.delay=0
-        if(strong)dst.vy=max(128,dst.vy)
-        src.combo++;src.comboTime=.83
-      }
-      this.hitStop=guarded?.032:strong?.083:.054
-      this.signal('hit',{x:dst.x-21*dir,y:-dst.y-(strong?106:114),dir,strong,guarded,combo:src.combo})
+        if(strong)dst.vy=max(rise?396:128,dst.vy)
+        src.combo++;src.comboTime=.79
+        src.punches=src.swing===4?(src.style+1)%3:0
+      }else{src.punches=0;src.combo=0}
+      this.hitStop=guarded?.032:rise?.099:strong?.083:.054
+      this.signal('hit',{x:dst.x-21*dir,y:-dst.y-(strong?106:114),dir,strong,rise,guarded,combo:src.combo})
     }
     if(a.hp===0||b.hp===0||this.clock<=0){
       this.end=true;this.signal('over',{winner:sign(a.hp-b.hp),ko:this.clock>0})

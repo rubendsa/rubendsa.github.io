@@ -3,7 +3,7 @@ const { PI, cos, sin, hypot, sqrt, max, min, abs, atan2 } = Math
 const sat = n => min(1, max(0, n))
 const mix = (a, b, t) => [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]
 const shift = ([x,y], dx,dy) => [x+dx,y+dy]
-const inks = ['#080808','#777777']
+const inks = ['#060606','#666666']
 function bend(a,b,r,direction) {
   const dx=b[0]-a[0],dy=b[1]-a[1],d=max(1,hypot(dx,dy))
   const arc=direction*sqrt(max(0,r*r-d*d*.25))/d
@@ -50,32 +50,39 @@ function kickArc(c,a,color){
 export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false){
   const ink=inks[f.id],down=f.ko,walk=sat(abs(f.v)/186)*(1-sat(f.stun/.14)),up=sat(f.y/50)
   const progress=f.swing?1-f.left/f.duration:0
-  const jab=f.swing===4?snap(progress,.306,.47):0
+  const rising=f.swing===4&&f.style===2,cross=f.swing===4&&f.style===1
+  const rush=sat(f.dash/.06)
+  const jab=f.swing===4?snap(progress,rising?.404:.306,rising?.585:.47):0
   const kick=f.swing===5?snap(progress,.402,.575):0
   const chamber=f.swing===5?sin(PI*progress):0
-  const wind=f.swing?sin(PI*sat(progress/(f.swing===4?.28:.36))):0
+  const wind=f.swing?sin(PI*sat(progress/(f.swing===4&&!rising?.28:.36))):0
   const guard=f.block,hit=sat(f.stun/.14),phase=f.phase
   const sway=sin(time*3.68+f.id*2.2)*(1-walk)*(1-down)
   const stride=sin(phase)*walk
   const grey=f.id*(1-guard)*(1-max(chamber,jab,wind))
   const reach=max(43,gap-17)
-  const lean=4*sway+walk*9+3*grey
-  const offset=3*sway+guard*11+hit*4+walk*cos(phase*2)*5
+  const lean=4*sway+walk*9+3*grey+rush*17
+  const offset=3*sway+guard*11+hit*4+walk*cos(phase*2)*5+rush*28+(rising?wind*25-jab*9:0)
   const hip=[-5+jab*6+kick*7-wind*6,-67+offset*.56+grey*3]
-  const shoulder=[9+lean+jab*24-kick*31-hit*28+guard*4-wind*8,-111+offset+grey*4]
+  const shoulder=[9+lean+jab*(cross?34:24)-kick*31-hit*28+guard*4-wind*8,-111+offset+grey*4]
   let head=shift(shoulder,7+jab*4-kick*5-hit*22,-27+guard*5+hit*6)
   let back=[-54-27*stride-grey*5,-4.35-20*walk*max(0,cos(phase))]
   let front=[38+27*stride+grey*7,-4.35-20*walk*max(0,-cos(phase))]
   back=mix(back,[-44,-32],up)
   front=mix(front,[18,-46],up)
+  back=mix(back,[-77,-5],rush)
+  front=mix(front,[26,-4.35],rush)
   back=mix(back,[-18,-4.35],chamber)
   front=mix(front,[8,-58],chamber)
   front=mix(front,[min(reach,108),-109+up*36],kick)
   let guardFist=shift(shoulder,50+3*sway+grey*5,-9+walk*6*sin(phase)+grey*8)
   let lead=shift(shoulder,23,-17+6*walk*cos(phase)+sway*1.3+grey*4)
-  guardFist=mix(guardFist,shift(shoulder,18,10),jab)
-  lead=mix(lead,shift(shoulder,-8,9),wind)
-  lead=mix(lead,[min(reach,107),-118+up*30],jab)
+  guardFist=mix(guardFist,shift(shoulder,cross?-25:18,cross?31:10),jab)
+  guardFist=mix(guardFist,shift(shoulder,-66,13),rush)
+  lead=mix(lead,shift(shoulder,32,22),rush)
+  lead=mix(lead,shift(shoulder,rising?19:-8,rising?47:9),wind)
+  const hook=rising?ease((progress-.31)/.21):0
+  lead=mix(lead,[min(reach,rising?109-26*hook:107),(rising?-93-60*hook:cross?-99:-118)+up*30],jab)
   lead=mix(lead,shift(shoulder,-43,25),chamber)
   guardFist=mix(guardFist,shift(shoulder,15,-12),chamber)
   guardFist=mix(guardFist,shift(shoulder,26,-30),guard)
@@ -97,26 +104,30 @@ export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false){
     c.fillStyle=shadow;c.fillRect(-1,-1,2,2);c.restore()
   }
   c.translate(0,-f.y-13*down);c.rotate(-down*PI/2)
-  if(!trace&&jab>.16)swoosh(c,lead,-.10,76,ink,.39*jab)
+  if(!trace&&jab>.16){
+    swoosh(c,lead,rising?-1.16:cross?.17:-.10,76,ink,.39*jab)
+    if(rising)kickArc(c,.34*jab,ink)
+  }
   if(!trace&&kick>.19){
     swoosh(c,front,-.39,82,ink,.28*kick)
     if(gap>113)kickArc(c,.32*kick,ink)
   }
+  if(!trace&&rush>.2)swoosh(c,hip,f.v*dir>0?-.11:PI,101,ink,.45*rush)
   if(!trace&&abs(f.v)>255&&hit>.28)swoosh(c,hip,PI,69,ink,.19)
   function arm(to){
     const elbow=bend(shoulder,to,30,1-down*.89)
-    stroke(c,[shoulder,elbow,to],8.3,ink)
+    stroke(c,[shoulder,elbow,to],8,ink)
     disk(c,to,4.35,ink)
   }
   function leg(to,near){
     const knee=bend(hip,to,42,-1)
     const toe=shift(to,near?9:7,near?kick*3:0)
-    stroke(c,[hip,knee,to,toe],8.7,ink)
+    stroke(c,[hip,knee,to,toe],8.35,ink)
   }
   leg(back,false);arm(guardFist)
-  stroke(c,[hip,shoulder,head],9.6,ink)
+  stroke(c,[hip,shoulder,head],9.15,ink)
   leg(front,true);arm(lead)
-  disk(c,head,15.6,ink)
+  disk(c,head,15,ink)
   if(!trace&&guard>.38){
     c.globalAlpha=guard*.62;c.strokeStyle=ink;c.lineWidth=2
     c.beginPath();c.arc(12,-106,49,-.91,.65);c.stroke()
@@ -131,6 +142,16 @@ export function strike(list,x,y,dir,guarded,big){
     const angle=(Math.random()-.5)*2.46+(i%4===0?PI:0),v=(182+Math.random()*310)*size
     list.push({x,y,vx:dir*cos(angle)*v,vy:sin(angle)*v,len:9+Math.random()*25,
       width:1.4+Math.random()*3.1,col:i%3?'#161616':'#fff',life:.14+Math.random()*.18})
+  }
+}
+// Gravel skates along the ground on a dash, and fans out on landing.
+export function scuff(items,x,dir,dash){
+  for(let k=0;k<13;k++){
+    const sign=dash?-dir:k%2?-1:1
+    items.push({kind:'grit',x:x+sign*(16+Math.random()*24),y:-1,
+      vx:sign*(80+Math.random()*(dash?310:185)),vy:-Math.random()*(dash?110:82),
+      len:3+Math.random()*(dash?32:10),width:1.2+Math.random()*2.5,
+      col:k%2?'#fff':'#434343',life:.15+Math.random()*.16})
   }
 }
 export function effects(c,items,project,floor,s,dt){
@@ -154,6 +175,7 @@ export function effects(c,items,project,floor,s,dt){
       }
     }else{
       p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=430*dt
+      if(p.kind==='grit'&&p.y>0){p.life=0;c.restore();continue}
       c.translate(project(p.x),floor+p.y*s);c.rotate(atan2(p.vy,p.vx));c.scale(s,s)
       c.globalAlpha=sat(p.life*6)
       solid(c,[[0,-p.width/2],[-p.len,0],[0,p.width/2]],p.col)

@@ -1,7 +1,7 @@
-import {faceoff} from './opening.js?v=3'
-import {paint} from './landscape.js?v=3'
-import {drawActor,strike,effects} from './actors.js?v=3'
-import {Match,moves,tick,limit} from './match.js'
+import {faceoff} from './opening.js?v=4'
+import {paint} from './landscape.js?v=4'
+import {drawActor,strike,effects,scuff} from './actors.js?v=4'
+import {Match,moves,tick,limit} from './match.js?v=4'
 
 const {min,max,round,ceil,abs,random}=Math
 const $=id=>document.getElementById(id)
@@ -10,14 +10,28 @@ const bars=Array.from(document.querySelectorAll('.player')).map(e=>({health:e.qu
 const buttons=Array.from(document.querySelectorAll('[data-key]'))
 const keymap={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'jump',ArrowDown:'guard',KeyA:'left',KeyD:'right',KeyW:'jump',KeyS:'guard',KeyJ:'punch',KeyK:'kick'}
 const buffer=new Map()
+let lastStep='',stepTime=-1,dash=0,chainUntil=0,preview=0
 const keys=new Map(),store='stick-dojo-corrections-v1'
 let brain,match,phase='loading',automatic=false,stored=true,last=0,time=0,budget=0
 let floor,w,h,scale,center,zoom,shake=0,until=0,particles=[],finished=0,expiry=0
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
 let plain=true
+try{$('flat').checked=localStorage.getItem('stick-dojo-flat')==='1'}catch{}
 try{ plain=localStorage.getItem('stick-dojo-minimal')!=='0' }catch{}
+function setFlat(on){
+  $('flat').checked=on
+  try{localStorage.setItem('stick-dojo-flat',on?'1':'0')}catch{}
+  if(on){
+    plain=true
+    try{localStorage.setItem('stick-dojo-minimal','1')}catch{}
+  }
+  arenaButton();resize()
+  $('versus').hidden=phase!=='ready'||plain
+}
+$('flat').onchange=()=>setFlat($('flat').checked)
+if($('flat').checked)plain=true
 function arenaButton(){
-  const name=plain?'Use rooftop arena':'Use classic arena'
+  const name=$('flat').checked?'Use skyline':plain?'Use rooftop arena':'Use classic arena'
   $('arena').title=name
   $('arena').setAttribute('aria-label',name)
   $('arena').setAttribute('aria-pressed',String(!plain))
@@ -25,6 +39,7 @@ function arenaButton(){
 }
 arenaButton()
 $('arena').onclick=()=>{
+  if($('flat').checked){setFlat(false);return}
   plain=!plain;arenaButton();$('versus').hidden=phase!=='ready'||plain
   try{localStorage.setItem('stick-dojo-minimal',plain?'1':'0')}catch{}
   shake=0
@@ -39,7 +54,7 @@ function resize(){
   for(let c of [ring,$('land')]){
     c.width=round(w*ratio);c.height=round(h*ratio)
   }
-  paint(bg,ring.width,ring.height,floor*ratio,scale*ratio,plain)
+  paint(bg,ring.width,ring.height,floor*ratio,scale*ratio,plain,$('flat').checked)
   ctx.setTransform(ratio,0,0,ratio,0,0)
   zoom=scale
 }
@@ -108,7 +123,7 @@ $('save').onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(url),2500)
 }
 function release(){
-  keys.clear();buffer.clear();buttons.forEach(b=>b.classList.remove('down'))
+  keys.clear();buffer.clear();lastStep='';dash=0;buttons.forEach(b=>b.classList.remove('down'))
 }
 function show(id){
   if(!modal()){release();$(id).showModal()}
@@ -134,9 +149,12 @@ function switchTo(p){
 function reset(){
   match=new Match(brain,signal)
   match.useLessons=$('trained').checked
-  particles=[];until=0;shake=0;finished=0;budget=0
+  particles=[];until=0;shake=0;finished=0;budget=0;preview=0
+  $('chain').hidden=true
   $('fight').firstChild.textContent='Fight'
-  $('note').innerHTML='Press <b>T</b> during a fight to teach Grey a move.'
+  $('note').innerHTML=matchMedia('(pointer: coarse)').matches
+    ? 'Tap a direction twice to dash. Tap Teach Grey to coach.'
+    : 'Double-tap a direction to dash. Press <b>T</b> to teach Grey.'
   $('decision').textContent=''
   $('toast').hidden=true
   center=0;zoom=scale
@@ -190,12 +208,19 @@ function signal(event,d){
     $('toast').hidden=true
   }else if(event==='rival'){
     $('decision').textContent=(d.influence>=.5?'Learned':'Base')+' / '+moves[d.move]
+  }else if(event==='dash'||event==='land'){
+    if(!reduced.matches)scuff(particles,d.x,d.dir,event==='dash')
   }else if(event==='hit'){
     if(!plain)shake=d.guarded?1:d.strong?5:3
     strike(particles,d.x,d.y,d.dir,d.guarded,d.strong)
-    if(!d.guarded&&d.combo>=3)notice((d.dir>0?'Black':'Grey')+' • '+d.combo+' hit combo',.8)
+    $('chain').hidden=d.guarded||d.combo<2
+    if(!$('chain').hidden){
+      $('chain').classList.toggle('rival',d.dir<0)
+      $('chain').firstElementChild.textContent=d.combo
+      chainUntil=time+.62
+    }
   }else if(event==='over'){
-    switchTo('over')
+    switchTo('over');$('chain').hidden=true
     $('banner').firstElementChild.textContent=d.ko?'Knockout':'Time'
     $('banner').lastElementChild.textContent=d.winner===0?'Draw':d.winner===1?'Black wins':'Grey wins'
     $('fight').firstChild.textContent='Rematch'
@@ -215,6 +240,13 @@ function hud(){
 function press(id,name){
   if(phase==='ready')begin(false)
   if(phase!=='fight'||automatic)return
+  if(name==='left'||name==='right'){
+    const now=performance.now()
+    if(lastStep===name&&now-stepTime<=225&&![...keys.values()].includes(name)){
+      dash=name==='right'?1:-1;lastStep=''
+    }else{lastStep=name;stepTime=now}
+    buffer.delete(name==='left'?'right':'left')
+  }
   keys.set(id,name)
   buffer.set(name,time+(.09))
   buttons.forEach(b=>b.classList.toggle('down',[...keys.values()].includes(b.dataset.key)))
@@ -258,14 +290,17 @@ function controls(){
     const action=['jump','kick','punch'].includes(name)
     if(time>=deadline||action&&!player.swing&&!player.stun&&!match.hitStop)buffer.delete(name)
   }
-  return {walk:Number(active.has('right'))-Number(active.has('left')),
+  const impulse=dash
+  if(!match.hitStop)dash=0
+  return {dash:impulse,walk:Number(active.has('right'))-Number(active.has('left')),
     act:active.has('guard')?6:active.has('kick')?5:active.has('punch')?4:active.has('jump')?3:0}
 }
 function draw(dt){
   if(!(scale>0))return
   ctx.clearRect(0,0,w,h)
   if(plain&&phase==='ready'){
-    faceoff(ctx,w,h,floor,reduced.matches?0:time)
+    preview+=dt
+    faceoff(ctx,w,h,floor,reduced.matches?0:preview)
     return
   }
   const [a,b]=match.players
@@ -298,7 +333,7 @@ function draw(dt){
       if(!f.trail)f.trail=[]
       if(dt>0){
         f.trail=f.trail.filter(p=>time-p.at<.105)
-        if((f.swing||f.stun>0||abs(f.v)>210||f.y>1)&&
+        if((f.swing||f.stun>0||abs(f.v)>285||f.y>1)&&
             (!f.trail.length||time-f.trail[f.trail.length-1].at>=.026)){
           const {trail,...pose}=f
           trail.push({...pose,at:time,gap:b.x-a.x})
@@ -326,6 +361,7 @@ function frame(now){
   if(phase==='teaching')dt=0
   time+=dt
   if(until<time)$('toast').hidden=true
+  if(chainUntil<time)$('chain').hidden=true
   if(phase==='fight'){
     budget+=dt
     while(budget>=tick&&phase==='fight'){

@@ -1,15 +1,112 @@
+// Cut concrete at the edge of the city. All geometry is cached on resize.
+function yard(c,w,h,floor,flat){
+  const g=(v)=>'rgb('+v+','+v+','+v+')'
+  function shape(tone,...p){
+    c.fillStyle=g(tone);c.beginPath();c.moveTo(...p[0])
+    for(const v of p.slice(1))c.lineTo(...v)
+    c.closePath();c.fill()
+  }
+  function rect(tone,x,y,a,b){c.fillStyle=g(tone);c.fillRect(x,y,a,b)}
+  const s=Math.min(w/755,h/620)
+  const sky=c.createLinearGradient(0,0,0,floor)
+  sky.addColorStop(0,'#bcbcbc');sky.addColorStop(.56,'#e2e2e2');sky.addColorStop(1,'#fafafa')
+  c.fillStyle=sky;c.fillRect(0,0,w,h)
+  const horizon=floor-44*s
+  if(!flat){
+    // A low, hazy sun and thin strips of cloud.
+    const deep=Math.max(0,floor-540*s)
+    const sunX=w*.68,sunY=horizon-177*s-.53*deep,r=Math.min(w*.17,81*s+.08*deep)
+    c.fillStyle='#f6f6f6';c.beginPath();c.arc(sunX,sunY,r,0,Math.PI*2);c.fill()
+    for(const [x,y,l] of [[.47,149,.35],[.59,134,.39],[0,183,.37],[.08,193,.45],[.78,222,.21]]){
+      const left=w*x,top=horizon-y*s-deep*(y/260)
+      shape(y>160?223:232,[left,top],[left+w*l,top-4*s],[left+w*l*.74,top+3*s])
+    }
+    if(deep>h*.07){
+      for(const [x,y,a] of [[.21,-.05,6],[.32,-.09,8],[.44,-.065,5],[.26,-.014,4]]){
+        const X=x*w,Y=sunY+y*h,A=a*s*1.75
+        shape(123,[X-A,Y-A*.28],[X,Y],[X+A*.87,Y-A*.6],[X,Y+A*.29])
+      }
+    }
+    // Broken skylines with clear space around both fighters.
+    let seed=272
+    const rand=()=>((seed=seed*16807%2147483647)/2147483647)
+    c.save();c.translate(0,horizon);c.scale(s,s)
+    const W=w/s
+    for(let k=0;k<2;k++){
+      for(let x=-60;x<W;){
+        const b=17+rand()*57
+        const depth=.4+Math.abs(x/W-.5)*1.4
+        const a=(32+rand()*112)*depth*(1-k*.26)
+        const t=k?205:218
+        rect(t,x,-a,b,a+1)
+        if(rand()>.51)rect(t,x+4,-a-6,b*.48,7)
+        if(rand()>.69)rect(t,x+b*.32,-a-19,1.8,22)
+        x+=b+rand()*14
+      }
+    }
+    const fog=c.createLinearGradient(0,-160,0,0)
+    fog.addColorStop(0,'#ffffff00');fog.addColorStop(1,'#ffffff9c')
+    c.fillStyle=fog;c.fillRect(0,-160,W,162)
+    for(let side of [1,-1]){
+      c.save()
+      if(side<0){c.translate(W,0);c.scale(-1,1)}
+      const b=Math.min(W*.11,155),a=(side>0?191:141)+Math.min(120,deep/s*.21)
+      const pole=b*.61
+      // Silhouetted aerials and sagging utility lines frame the ring.
+      rect(146,pole,-a-47,4,51)
+      rect(146,pole-13,-a-39,30,2.6)
+      for(const y of [37,29]){
+        c.strokeStyle='#989898';c.lineWidth=1.35;c.beginPath();c.moveTo(-5,-a-y+11)
+        c.quadraticCurveTo(pole*.39,-a-y+28,pole+3,-a-y)
+        c.quadraticCurveTo(pole+45,-a-y+93,b+W*.13,-35);c.stroke()
+      }
+      rect(160,0,-a,b,a)
+      shape(181,[b,-a],[b+24,-a+10],[b+24,1],[b,1])
+      rect(148,0,-a-3,b+2,5)
+      rect(179,b*.16,-a-12,b*.33,9)
+      for(let j=0;j<3;j++)rect(150,0,-a+14+j*6,b*.74,2)
+      rect(186,b+25,-a*.53,b*.38,a*.53)
+      rect(179,0,-a*.34,b+52,a*.35)
+      rect(155,0,-a*.34,b+54,4)
+      for(let j=0;j<4;j++)rect(164,b+8,-a*.34+13+j*5,32,2)
+      c.restore()
+    }
+    c.restore()
+  }
+  c.save();c.translate(0,horizon);c.scale(s,s)
+  const W=w/s
+  // Flat fighting plane, with all the perspective lines behind the feet.
+  rect(140,0,-3,W,4);rect(202,0,0,W,44)
+  rect(244,0,1,W,2)
+  for(let i=-8;i<=8;i++){
+    const u=(i+.5)*W/11
+    shape(172,[W/2+u*.7,3],[W/2+u*.7+1.3,3],[W/2+u+2.2,44],[W/2+u,44])
+  }
+  rect(177,0,17,W,1.5);rect(219,0,19,W,1)
+  rect(233,0,39,W,5)
+  c.restore()
+  rect(21,0,floor,w,h-floor)
+  rect(4,0,floor,w,4*s);rect(69,0,floor+4*s,w,2*s)
+  for(const side of [1,-1]){
+    c.save()
+    c.translate(side<0?w:0,floor);c.scale(side*s,s)
+    for(let i=-1;i<8;i++){
+      const x=i*19
+      shape(54,[x,8],[x+11,8],[x+3,18],[x-8,18])
+    }
+    c.restore()
+  }
+}
+
 // The skyline is painted once per resize. The fighting lane stays clear.
-export function paint(c,w,h,floor,scale,plain=false){
+export function paint(c,w,h,floor,scale,plain=false,flat=false){
   c.save()
   const color=n=>'rgb('+n+','+n+','+n+')'
   function box(x,y,width,height,tone){
     c.fillStyle=color(tone);c.fillRect(x,y,width,height)
   }
   if(plain){
-    const paper=c.createLinearGradient(0,0,0,floor)
-    paper.addColorStop(0,'#e7e7e7');paper.addColorStop(.83,'#fafafa');paper.addColorStop(1,'#eaeaea')
-    c.fillStyle=paper;c.fillRect(0,0,w,floor)
-    box(0,floor,w,h-floor,22)
+    yard(c,w,h,floor,flat)
     c.restore()
     return
   }
