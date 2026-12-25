@@ -1,7 +1,7 @@
 import {faceoff} from './opening.js?v=4'
 import {paint} from './landscape.js?v=4'
-import {drawActor,strike,effects,scuff} from './actors.js?v=4'
-import {Match,moves,tick,limit} from './match.js?v=4'
+import {drawActor,strike,effects,scuff} from './actors.js?v=41'
+import {Match,moves,tick,limit} from './match.js?v=41'
 
 const {min,max,round,ceil,abs,random}=Math
 const $=id=>document.getElementById(id)

@@ -65,7 +65,11 @@ export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false){
   const offset=3*sway+guard*11+hit*4+walk*cos(phase*2)*5+rush*28+(rising?wind*25-jab*9:0)
   const hip=[-5+jab*6+kick*7-wind*6,-67+offset*.56+grey*3]
   const shoulder=[9+lean+jab*(cross?34:24)-kick*31-hit*28+guard*4-wind*8,-111+offset+grey*4]
-  let head=shift(shoulder,7+jab*4-kick*5-hit*22,-27+guard*5+hit*6)
+  // At close range the fighter keeps the head behind the striking arm.
+  // Both rigs obey the same limit, including during simultaneous attacks.
+  const neck=7+jab*4-kick*5-hit*22
+  shoulder[0]=min(shoulder[0],(gap-34)/2-neck)
+  let head=shift(shoulder,neck,-27+guard*5+hit*6)
   let back=[-54-27*stride-grey*5,-4.35-20*walk*max(0,cos(phase))]
   let front=[38+27*stride+grey*7,-4.35-20*walk*max(0,-cos(phase))]
   back=mix(back,[-44,-32],up)
@@ -91,6 +95,8 @@ export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false){
   lead=mix(lead,shift(shoulder,-32,20),hit)
   back=mix(back,[-65,-4.35],guard)
   front=mix(front,[30,-4.35],guard)
+  // A short stance prevents the leading knees from crossing in a clinch.
+  if(!kick&&!up)front[0]=min(front[0],(gap-21)/2)
   // Fold the limbs onto the plane as the fighter falls.
   back=mix(back,[0,6],down);front=mix(front,[9,-3],down)
   lead=mix(lead,[-5,-55],down)

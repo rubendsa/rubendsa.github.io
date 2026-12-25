@@ -120,8 +120,9 @@ export class Match {
     if(!ready(b)&&b.delay<=0)b.plan=0
     if(auto&&!ready(a)&&a.delay<=0)a.plan=0
     move(a,b,auto?null:controls,dt,this.signal);move(b,a,null,dt,this.signal)
-    if(b.x-a.x<58){
-      a.x=min(limit-58,clamp((a.x+b.x)/2-29));b.x=a.x+58
+    const separation=86
+    if(b.x-a.x<separation){
+      a.x=min(limit-separation,clamp((a.x+b.x-separation)/2));b.x=a.x+separation
       for(const p of [a,b])if(p.dash){p.dash=0;p.v=0}
     }
     // Test both attacks before recoil so simultaneous hits are possible.
