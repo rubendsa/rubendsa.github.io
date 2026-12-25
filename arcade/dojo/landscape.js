@@ -1,5 +1,5 @@
 // Cut concrete at the edge of the city. All geometry is cached on resize.
-function yard(c,w,h,floor,flat){
+function yard(c,w,h,floor){
   const g=(v)=>'rgb('+v+','+v+','+v+')'
   function shape(tone,...p){
     c.fillStyle=g(tone);c.beginPath();c.moveTo(...p[0])
@@ -12,7 +12,7 @@ function yard(c,w,h,floor,flat){
   sky.addColorStop(0,'#bcbcbc');sky.addColorStop(.56,'#e2e2e2');sky.addColorStop(1,'#fafafa')
   c.fillStyle=sky;c.fillRect(0,0,w,h)
   const horizon=floor-44*s
-  if(!flat){
+  {
     // A low, hazy sun and thin strips of cloud.
     const deep=Math.max(0,floor-540*s)
     const sunX=w*.68,sunY=horizon-177*s-.53*deep,r=Math.min(w*.17,81*s+.08*deep)
@@ -105,8 +105,17 @@ export function paint(c,w,h,floor,scale,plain=false,flat=false){
   function box(x,y,width,height,tone){
     c.fillStyle=color(tone);c.fillRect(x,y,width,height)
   }
+  if(flat){
+    // The ring is just two planes and the baseline. No camera motion on impact.
+    box(0,0,w,h,228)
+    const stop=Math.round(floor)
+    box(0,stop,w,h-stop,204)
+    box(0,stop,w,Math.max(2,Math.round(Math.min(h*.005,scale*2.6))),9)
+    c.restore()
+    return
+  }
   if(plain){
-    yard(c,w,h,floor,flat)
+    yard(c,w,h,floor)
     c.restore()
     return
   }

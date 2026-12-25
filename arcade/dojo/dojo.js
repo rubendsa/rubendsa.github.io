@@ -1,7 +1,7 @@
-import {faceoff} from './opening.js?v=4'
-import {paint} from './landscape.js?v=4'
-import {drawActor,strike,effects,scuff} from './actors.js?v=41'
-import {Match,moves,tick,limit} from './match.js?v=41'
+import {faceoff} from './opening.js?v=5'
+import {paint} from './landscape.js?v=5'
+import {drawActor,strike,effects,scuff} from './actors.js?v=5'
+import {Match,moves,tick,limit} from './match.js?v=5'
 
 const {min,max,round,ceil,abs,random}=Math
 const $=id=>document.getElementById(id)
@@ -15,36 +15,34 @@ const keys=new Map(),store='stick-dojo-corrections-v1'
 let brain,match,phase='loading',automatic=false,stored=true,last=0,time=0,budget=0
 let floor,w,h,scale,center,zoom,shake=0,until=0,particles=[],finished=0,expiry=0
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
-let plain=true
-try{$('flat').checked=localStorage.getItem('stick-dojo-flat')==='1'}catch{}
-try{ plain=localStorage.getItem('stick-dojo-minimal')!=='0' }catch{}
-function setFlat(on){
-  $('flat').checked=on
-  try{localStorage.setItem('stick-dojo-flat',on?'1':'0')}catch{}
-  if(on){
-    plain=true
-    try{localStorage.setItem('stick-dojo-minimal','1')}catch{}
-  }
-  arenaButton();resize()
-  $('versus').hidden=phase!=='ready'||plain
-}
-$('flat').onchange=()=>setFlat($('flat').checked)
-if($('flat').checked)plain=true
-function arenaButton(){
-  const name=$('flat').checked?'Use skyline':plain?'Use rooftop arena':'Use classic arena'
+let stage='line',city='street',plain=true
+const stageKey='stick-dojo-stage-v5'
+try{
+  const chosen=localStorage.getItem(stageKey)
+  if(['line','street','roof'].includes(chosen))stage=chosen
+  if(localStorage.getItem('stick-dojo-city')==='roof')city='roof'
+}catch{}
+function setStage(value,save=true){
+  stage=value
+  plain=stage!=='roof'
+  if(stage!=='line')city=stage
+  if(save)try{
+    localStorage.setItem(stageKey,stage)
+    localStorage.setItem('stick-dojo-city',city)
+  }catch{}
+  $('stage').value=stage
+  const name=stage==='line'?(city==='street'?'Use street arena':'Use rooftop arena'):'Use grey floor'
   $('arena').title=name
   $('arena').setAttribute('aria-label',name)
-  $('arena').setAttribute('aria-pressed',String(!plain))
-  document.body.classList.toggle('classic',plain)
-}
-arenaButton()
-$('arena').onclick=()=>{
-  if($('flat').checked){setFlat(false);return}
-  plain=!plain;arenaButton();$('versus').hidden=phase!=='ready'||plain
-  try{localStorage.setItem('stick-dojo-minimal',plain?'1':'0')}catch{}
+  $('arena').setAttribute('aria-pressed',String(stage!=='line'))
+  document.body.classList.toggle('classic',stage==='street')
+  document.body.classList.toggle('line',stage==='line')
+  $('versus').hidden=phase!=='ready'||plain
   shake=0
   resize()
 }
+$('stage').onchange=()=>setStage($('stage').value)
+$('arena').onclick=()=>setStage(stage==='line'?city:'line')
 function resize(){
   const ratio=min(2.25,devicePixelRatio)
   w=ring.clientWidth;h=ring.clientHeight
@@ -54,7 +52,7 @@ function resize(){
   for(let c of [ring,$('land')]){
     c.width=round(w*ratio);c.height=round(h*ratio)
   }
-  paint(bg,ring.width,ring.height,floor*ratio,scale*ratio,plain,$('flat').checked)
+  paint(bg,ring.width,ring.height,floor*ratio,scale*ratio,plain,stage==='line')
   ctx.setTransform(ratio,0,0,ratio,0,0)
   zoom=scale
 }
@@ -137,6 +135,7 @@ window.addEventListener('blur',release)
 
 function switchTo(p){
   phase=p
+  document.body.dataset.phase=p
   $('versus').hidden=p!=='ready'||plain
   $('label').hidden=p!=='teaching'
   $('start').hidden=p!=='ready'&&p!=='over'
@@ -153,8 +152,8 @@ function reset(){
   $('chain').hidden=true
   $('fight').firstChild.textContent='Fight'
   $('note').innerHTML=matchMedia('(pointer: coarse)').matches
-    ? 'Tap a direction twice to dash. Tap Teach Grey to coach.'
-    : 'Double-tap a direction to dash. Press <b>T</b> to teach Grey.'
+    ? 'Fight as Black. Tap Teach Grey to coach your rival.'
+    : 'Fight as Black. Press <b>T</b> to teach Grey.'
   $('decision').textContent=''
   $('toast').hidden=true
   center=0;zoom=scale
@@ -209,10 +208,10 @@ function signal(event,d){
   }else if(event==='rival'){
     $('decision').textContent=(d.influence>=.5?'Learned':'Base')+' / '+moves[d.move]
   }else if(event==='dash'||event==='land'){
-    if(!reduced.matches)scuff(particles,d.x,d.dir,event==='dash')
+    if(stage!=='line'&&!reduced.matches)scuff(particles,d.x,d.dir,event==='dash')
   }else if(event==='hit'){
     if(!plain)shake=d.guarded?1:d.strong?5:3
-    strike(particles,d.x,d.y,d.dir,d.guarded,d.strong)
+    strike(particles,d.x,d.y,d.dir,d.guarded,d.strong,stage==='line')
     $('chain').hidden=d.guarded||d.combo<2
     if(!$('chain').hidden){
       $('chain').classList.toggle('rival',d.dir<0)
@@ -300,7 +299,7 @@ function draw(dt){
   ctx.clearRect(0,0,w,h)
   if(plain&&phase==='ready'){
     preview+=dt
-    faceoff(ctx,w,h,floor,reduced.matches?0:preview)
+    faceoff(ctx,w,h,floor,reduced.matches?0:preview,stage==='line')
     return
   }
   const [a,b]=match.players
@@ -325,9 +324,10 @@ function draw(dt){
     }
   }
   ctx.save()
+  ctx.beginPath();ctx.rect(0,0,w,floor+1);ctx.clip()
   if(!plain&&!reduced.matches&&shake>.12){ctx.translate((random()-.5)*shake,(random()-.5)*shake);shake*=Math.exp(-17*dt)}
   const order=a.swing?[b,a]:[a,b]
-  if(plain&&!reduced.matches){
+  if(stage==='street'&&!reduced.matches){
     for(const f of order){
       // Draw earlier states in world space, so panning leaves no false trails.
       if(!f.trail)f.trail=[]
@@ -344,12 +344,12 @@ function draw(dt){
         if(lag<.025)continue
         ctx.save()
         ctx.globalAlpha=.17*(1-lag/.105)
-        drawActor(ctx,pose,pose.at,project(pose.x),floor,zoom,pose.id?-1:1,pose.gap,true)
+        drawActor(ctx,pose,pose.at,project(pose.x),floor,zoom,pose.id?-1:1,pose.gap,true,false)
         ctx.restore()
       }
     }
   }
-  for(const f of order)drawActor(ctx,f,time,project(f.x),floor,zoom,f.id?-1:1,b.x-a.x)
+  for(const f of order)drawActor(ctx,f,time,project(f.x),floor,zoom,f.id?-1:1,b.x-a.x,false,stage==='line')
   effects(ctx,particles,project,floor,zoom,dt)
   ctx.restore()
   particles=particles.filter(p=>p.life>0)
@@ -373,7 +373,7 @@ function frame(now){
   draw(dt)
 }
 async function init(){
-  resize()
+  setStage(stage,false)
   const layout=new ResizeObserver(resize)
   layout.observe(ring)
   layout.observe(document.querySelector('.hud'))

@@ -77,13 +77,13 @@ function pose(keys,f){
     d*t*(1-t)*((1-t)*tangent(i-1,j)-t*tangent(i,j)))
 }
 
-function rig(c,color,side,[,x,y,lean,neck,arm,wrist,lead,fist,bx,by,fx,fy,heel,toe]){
+function rig(c,color,side,[,x,y,lean,neck,arm,wrist,lead,fist,bx,by,fx,fy,heel,toe],thin){
   c.save();c.scale(side,1)
   function bone(p,angle,len){
     return [p[0]+Math.sin(angle*rad)*len,p[1]+Math.cos(angle*rad)*len]
   }
   function stroke(size,...points){
-    c.lineWidth=size;c.beginPath();c.moveTo(...points[0])
+    c.lineWidth=thin?size*.685:size;c.beginPath();c.moveTo(...points[0])
     for(const p of points.slice(1))c.lineTo(...p)
     c.stroke()
   }
@@ -93,8 +93,9 @@ function rig(c,color,side,[,x,y,lean,neck,arm,wrist,lead,fist,bx,by,fx,fy,heel,t
     // Two-link knee solve keeps the feet on their marks through weight shifts.
     const a=u-x,b=v-y,d=Math.hypot(a,b)
     const k=Math.sqrt(Math.max(0,43.4**2-d*d/4))/d
-    const tip=bone([u,v],90-angle,9)
+    const tip=bone([u,v],90-angle,thin?5:9)
     tip[1]=Math.max(4,tip[1])
+    if(thin){tip[1]=Math.max(2.85,tip[1]-1.15);v-=1.15}
     stroke(8.7,hip,[x+a/2-b*k,y+b/2+a*k],[u,v],tip)
   }
   function hand(a,b){
@@ -104,7 +105,7 @@ function rig(c,color,side,[,x,y,lean,neck,arm,wrist,lead,fist,bx,by,fx,fy,heel,t
   leg(bx,by,heel);hand(arm,wrist)
   stroke(9.6,hip,shoulder,head)
   leg(fx,fy,toe);hand(lead,fist)
-  c.beginPath();c.arc(...head,15.6,0,Math.PI*2);c.fill()
+  c.beginPath();c.arc(...head,thin?14.7:15.6,0,Math.PI*2);c.fill()
   c.restore()
 }
 
@@ -161,15 +162,16 @@ function shade(c,x,r,alpha){
   c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()
 }
 
-export function faceoff(c,w,h,floor,pulse){
-  const s=Math.min(w/386,h*.00233,(floor-h*.228)/211)
+export function faceoff(c,w,h,floor,pulse,thin=false){
+  const s=thin?Math.min(w/384,h*.00226,(floor-h*.261)/216):Math.min(w/386,h*.00233,(floor-h*.228)/211)
   if(!(s>0))return
-  const f=pulse*60%310,a=pose(ink,f),b=pose(ash,f)
+  const f=thin?(pulse*75+39)%276:pulse*60%310,a=pose(ink,f),b=pose(ash,f)
   const fade=(low,high)=>Math.min(1,Math.max(0,(f-low)/(high-low)))
   c.save()
   c.translate(w/2,floor);c.scale(s,-s)
   c.lineCap=c.lineJoin='round'
   c.beginPath();c.rect(-w/s,-.5,2*w/s,h/s);c.clip()
+  if(!thin){
   shade(c,a[1],89,.39-.004*Math.min(a[10],a[12]))
   shade(c,-b[1],93,.39)
   const power=f<80?1-fade(60,69):fade(236,250)
@@ -200,7 +202,20 @@ export function faceoff(c,w,h,floor,pulse){
     }
     c.restore()
   }
-  for(const [keys,color,side] of [[ash,grey,-1],[ink,black,1]]){
+  }
+  if(thin){
+    const slide=fade(132,145)*(1-fade(150,157))
+    const rush=fade(233,250)*(1-fade(60,70)+fade(230,250))
+    const air=f<70?1-fade(60,70):rush
+    c.save()
+    c.globalAlpha=.35*Math.max(air,slide)
+    for(const [x,y,u,v,width] of [[-196,116,-94,125,1.45],[-185,111,-126,117,.7],[-141,51,-69,61,2],[-165,88,-135,91,1]]){
+      if(slide)slash(c,grey,-x-42,y,-u-36,v,width)
+      else slash(c,grey,x,y,u,v,width)
+    }
+    c.restore()
+  }
+  if(!thin)for(const [keys,color,side] of [[ash,grey,-1],[ink,black,1]]){
     if((side===-1&&f>134&&f<149)||(side===1&&(f>155&&f<168||f>234&&f<254))){
       c.save()
       const end=side===-1?145:f<200?164:250
@@ -211,8 +226,8 @@ export function faceoff(c,w,h,floor,pulse){
       c.restore()
     }
   }
-  rig(c,grey,-1,b);rig(c,black,1,a)
-  if(f>=164&&f<184)star(c,35,119,.77,fade(172,184))
-  if(f>=250||f<73)star(c,40,122,1,f>=250?0:fade(60,73))
+  rig(c,grey,-1,b,thin);rig(c,black,1,a,thin)
+  if(f>=164&&f<184)star(c,35,119,thin?.51:.77,fade(172,184))
+  if(f>=250||f<73)star(c,40,122,thin?.63:1,f>=250?0:fade(60,73))
   c.restore()
 }

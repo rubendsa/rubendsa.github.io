@@ -47,13 +47,15 @@ function kickArc(c,a,color){
   c.quadraticCurveTo(117,-30,34,-9)
   c.fillStyle=color;c.fill();c.restore()
 }
-export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false){
+export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false,thin=false){
   const ink=inks[f.id],down=f.ko,walk=sat(abs(f.v)/186)*(1-sat(f.stun/.14)),up=sat(f.y/50)
   const progress=f.swing?1-f.left/f.duration:0
   const rising=f.swing===4&&f.style===2,cross=f.swing===4&&f.style===1
   const rush=sat(f.dash/.06)
   const jab=f.swing===4?snap(progress,rising?.404:.306,rising?.585:.47):0
   const kick=f.swing===5?snap(progress,.402,.575):0
+  const low=f.sweep?kick:0,fly=f.fly?kick:0
+  const trip=f.tripped&&f.stun>0?sin(PI*sat((.38-f.stun)/.38)):0
   const chamber=f.swing===5?sin(PI*progress):0
   const wind=f.swing?sin(PI*sat(progress/(f.swing===4&&!rising?.28:.36))):0
   const guard=f.block,hit=sat(f.stun/.14),phase=f.phase
@@ -63,13 +65,17 @@ export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false){
   const reach=max(43,gap-17)
   const lean=4*sway+walk*9+3*grey+rush*17
   const offset=3*sway+guard*11+hit*4+walk*cos(phase*2)*5+rush*28+(rising?wind*25-jab*9:0)
-  const hip=[-5+jab*6+kick*7-wind*6,-67+offset*.56+grey*3]
-  const shoulder=[9+lean+jab*(cross?34:24)-kick*31-hit*28+guard*4-wind*8,-111+offset+grey*4]
+  let hip=[-5+jab*6+kick*7-wind*6,-67+offset*.56+grey*3]
+  let shoulder=[9+lean+jab*(cross?34:24)-kick*31-hit*28+guard*4-wind*8,-111+offset+grey*4]
+  hip=mix(hip,[-6,-27],low)
+  shoulder=mix(shoulder,[-43,-52],low)
+  shoulder=mix(shoulder,[-27,-98],fly)
   // At close range the fighter keeps the head behind the striking arm.
   // Both rigs obey the same limit, including during simultaneous attacks.
   const neck=7+jab*4-kick*5-hit*22
   shoulder[0]=min(shoulder[0],(gap-34)/2-neck)
   let head=shift(shoulder,neck,-27+guard*5+hit*6)
+  head=mix(head,shift(shoulder,-5,-25),low)
   let back=[-54-27*stride-grey*5,-4.35-20*walk*max(0,cos(phase))]
   let front=[38+27*stride+grey*7,-4.35-20*walk*max(0,-cos(phase))]
   back=mix(back,[-44,-32],up)
@@ -79,6 +85,10 @@ export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false){
   back=mix(back,[-18,-4.35],chamber)
   front=mix(front,[8,-58],chamber)
   front=mix(front,[min(reach,108),-109+up*36],kick)
+  back=mix(back,[-32,-4.35],low)
+  front=mix(front,[min(gap-13,105),-16],low)
+  back=mix(back,[-19,-16],fly)
+  front=mix(front,[min(gap-13,108),-109+Math.min(86,f.y)],fly)
   let guardFist=shift(shoulder,50+3*sway+grey*5,-9+walk*6*sin(phase)+grey*8)
   let lead=shift(shoulder,23,-17+6*walk*cos(phase)+sway*1.3+grey*4)
   guardFist=mix(guardFist,shift(shoulder,cross?-25:18,cross?31:10),jab)
@@ -95,45 +105,55 @@ export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false){
   lead=mix(lead,shift(shoulder,-32,20),hit)
   back=mix(back,[-65,-4.35],guard)
   front=mix(front,[30,-4.35],guard)
+  lead=mix(lead,[-57,-3],low)
+  guardFist=mix(guardFist,[15,-59],low)
+  lead=mix(lead,shift(shoulder,-59,22),fly)
+  guardFist=mix(guardFist,shift(shoulder,39,-25),fly)
   // A short stance prevents the leading knees from crossing in a clinch.
   if(!kick&&!up)front[0]=min(front[0],(gap-21)/2)
   // Fold the limbs onto the plane as the fighter falls.
-  back=mix(back,[0,6],down);front=mix(front,[9,-3],down)
+  back=mix(back,[thin?-7:0,6],down);front=mix(front,[9,-3],down)
   lead=mix(lead,[-5,-55],down)
   guardFist=mix(guardFist,[0,-165],down)
   head=mix(head,[5,-141],down)
   c.save();c.translate(x,y);c.scale(dir*s,s)
-  if(!trace){
+  if(!trace&&!thin){
     const shadow=c.createRadialGradient(0,0,0,0,0,1)
     shadow.addColorStop(0,'#0004');shadow.addColorStop(1,'#0000')
     c.save();c.translate(-down*60,0);c.scale(72-up*21+down*48,5-up)
     c.fillStyle=shadow;c.fillRect(-1,-1,2,2);c.restore()
   }
-  c.translate(0,-f.y-13*down);c.rotate(-down*PI/2)
+  c.translate(0,-f.y-(thin?9.7:13)*down);c.rotate(-down*PI/2)
+  if(trip){
+    c.translate(0,-60-24*trip);c.rotate(-trip*1.19);c.translate(0,60)
+  }
   if(!trace&&jab>.16){
     swoosh(c,lead,rising?-1.16:cross?.17:-.10,76,ink,.39*jab)
     if(rising)kickArc(c,.34*jab,ink)
   }
-  if(!trace&&kick>.19){
-    swoosh(c,front,-.39,82,ink,.28*kick)
-    if(gap>113)kickArc(c,.32*kick,ink)
+  if(!trace&&low>.2)swoosh(c,front,-.08,91,ink,.37*low)
+  if(!trace&&kick>.19&&!low){
+    swoosh(c,front,fly?.14:-.39,82,ink,.28*kick)
+    if(!fly&&gap>113)kickArc(c,.32*kick,ink)
   }
   if(!trace&&rush>.2)swoosh(c,hip,f.v*dir>0?-.11:PI,101,ink,.45*rush)
   if(!trace&&abs(f.v)>255&&hit>.28)swoosh(c,hip,PI,69,ink,.19)
   function arm(to){
     const elbow=bend(shoulder,to,30,1-down*.89)
-    stroke(c,[shoulder,elbow,to],8,ink)
-    disk(c,to,4.35,ink)
+    stroke(c,[shoulder,elbow,to],thin?5.6:8,ink)
+    disk(c,to,thin?2.9:4.35,ink)
   }
   function leg(to,near){
-    const knee=bend(hip,to,42,-1)
-    const toe=shift(to,near?9:7,near?kick*3:0)
-    stroke(c,[hip,knee,to,toe],8.35,ink)
+    if(thin&&!down)to=shift(to,0,1.4)
+    let knee=bend(hip,to,42,-1)
+    if(!near&&low)knee=mix(knee,[hip[0]+21,-7],ease(low/.77))
+    const toe=shift(to,thin?5:near?9:7,near?kick*3:0)
+    stroke(c,[hip,knee,to,toe],thin?5.95:8.35,ink)
   }
   leg(back,false);arm(guardFist)
-  stroke(c,[hip,shoulder,head],9.15,ink)
+  stroke(c,[hip,shoulder,head],thin?6.55:9.15,ink)
   leg(front,true);arm(lead)
-  disk(c,head,15,ink)
+  disk(c,head,thin?14.7:15,ink)
   if(!trace&&guard>.38){
     c.globalAlpha=guard*.62;c.strokeStyle=ink;c.lineWidth=2
     c.beginPath();c.arc(12,-106,49,-.91,.65);c.stroke()
@@ -141,10 +161,10 @@ export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false){
   c.restore()
 }
 // A short contact flash, expanding ring and directional ink slashes.
-export function strike(list,x,y,dir,guarded,big){
-  const size=guarded?.63:big?1.24:1
+export function strike(list,x,y,dir,guarded,big,thin=false){
+  const size=(guarded?.63:big?1.24:1)*(thin?.72:1)
   list.push({kind:'burst',x,y,size,dir,life:.20,guarded})
-  for(let i=0;i<(guarded?7:15);i++){
+  for(let i=0;i<(guarded?5:thin?9:15);i++){
     const angle=(Math.random()-.5)*2.46+(i%4===0?PI:0),v=(182+Math.random()*310)*size
     list.push({x,y,vx:dir*cos(angle)*v,vy:sin(angle)*v,len:9+Math.random()*25,
       width:1.4+Math.random()*3.1,col:i%3?'#161616':'#fff',life:.14+Math.random()*.18})
