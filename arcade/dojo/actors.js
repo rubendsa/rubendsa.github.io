@@ -47,7 +47,7 @@ function kickArc(c,a,color){
   c.quadraticCurveTo(117,-30,34,-9)
   c.fillStyle=color;c.fill();c.restore()
 }
-export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false,thin=false){
+export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false,thin=false,peak=false){
   const ink=inks[f.id],down=f.ko,walk=sat(abs(f.v)/186)*(1-sat(f.stun/.14)),up=sat(f.y/50)
   const progress=f.swing?1-f.left/f.duration:0
   const rising=f.swing===4&&f.style===2,cross=f.swing===4&&f.style===1
@@ -58,15 +58,18 @@ export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false,thin=false){
   const trip=f.tripped&&f.stun>0?sin(PI*sat((.38-f.stun)/.38)):0
   const chamber=f.swing===5?sin(PI*progress):0
   const wind=f.swing?sin(PI*sat(progress/(f.swing===4&&!rising?.28:.36))):0
-  const guard=f.block,hit=sat(f.stun/.14),phase=f.phase
+  const guard=f.block,hit=sat(f.stun/.14)*(peak?ease((f.recoil-f.stun)/.045):1),phase=f.phase
   const sway=sin(time*3.68+f.id*2.2)*(1-walk)*(1-down)
   const stride=sin(phase)*walk
   const grey=f.id*(1-guard)*(1-max(chamber,jab,wind))
   const reach=max(43,gap-17)
+  const brace=peak?sat(f.counter*6):0
   const lean=4*sway+walk*9+3*grey+rush*17
   const offset=3*sway+guard*11+hit*4+walk*cos(phase*2)*5+rush*28+(rising?wind*25-jab*9:0)
   let hip=[-5+jab*6+kick*7-wind*6,-67+offset*.56+grey*3]
   let shoulder=[9+lean+jab*(cross?34:24)-kick*31-hit*28+guard*4-wind*8,-111+offset+grey*4]
+  hip=mix(hip,[-12,-51],brace)
+  shoulder=mix(shoulder,[5,-92],brace)
   hip=mix(hip,[-6,-27],low)
   shoulder=mix(shoulder,[-43,-52],low)
   shoulder=mix(shoulder,[-27,-98],fly)
@@ -109,10 +112,12 @@ export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false,thin=false){
   guardFist=mix(guardFist,[15,-59],low)
   lead=mix(lead,shift(shoulder,-59,22),fly)
   guardFist=mix(guardFist,shift(shoulder,39,-25),fly)
+  lead=mix(lead,shift(shoulder,17,-26),brace)
+  guardFist=mix(guardFist,shift(shoulder,45,-15),brace)
   // A short stance prevents the leading knees from crossing in a clinch.
   if(!kick&&!up)front[0]=min(front[0],(gap-21)/2)
   // Fold the limbs onto the plane as the fighter falls.
-  back=mix(back,[thin?-7:0,6],down);front=mix(front,[9,-3],down)
+  back=mix(back,[thin?-7:peak?-6.5:0,6],down);front=mix(front,[peak?-6:9,-3],down)
   lead=mix(lead,[-5,-55],down)
   guardFist=mix(guardFist,[0,-165],down)
   head=mix(head,[5,-141],down)
@@ -123,37 +128,60 @@ export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false,thin=false){
     c.save();c.translate(-down*60,0);c.scale(72-up*21+down*48,5-up)
     c.fillStyle=shadow;c.fillRect(-1,-1,2,2);c.restore()
   }
-  c.translate(0,-f.y-(thin?9.7:13)*down);c.rotate(-down*PI/2)
+  c.translate(0,-f.y-(peak?10.7:thin?9.7:13)*down);c.rotate(-down*PI/2)
   if(trip){
     c.translate(0,-60-24*trip);c.rotate(-trip*1.19);c.translate(0,60)
   }
+  if(peak&&!trace){
+    // Fast strokes trail a taper that follows the striking limb.
+    const power=rising?jab:kick
+    if(power>.16){
+      c.save()
+      c.globalAlpha=power*.84
+      c.fillStyle=ink
+      const [u,v]=rising?lead:front
+      for(let j=0;j<3;j++){
+        const end=u+5+j*6, q=v+j*4
+        c.beginPath();c.moveTo(end,q)
+        if(low||fly){
+          c.quadraticCurveTo(13,q+26+j*6,-57,q-5+j*8)
+          c.quadraticCurveTo(9,q+19+j*6,end,q-3+j)
+        }else{
+          c.quadraticCurveTo(end+14,-20-j*6,14,-8-j*4)
+          c.quadraticCurveTo(end+4,-23-j*6,end-6+j*2,q-1)
+        }
+        c.fill()
+      }
+      c.restore()
+    }
+  }
   if(!trace&&jab>.16){
     swoosh(c,lead,rising?-1.16:cross?.17:-.10,76,ink,.39*jab)
-    if(rising)kickArc(c,.34*jab,ink)
+    if(rising&&!peak)kickArc(c,.34*jab,ink)
   }
   if(!trace&&low>.2)swoosh(c,front,-.08,91,ink,.37*low)
   if(!trace&&kick>.19&&!low){
     swoosh(c,front,fly?.14:-.39,82,ink,.28*kick)
-    if(!fly&&gap>113)kickArc(c,.32*kick,ink)
+    if(!fly&&gap>113&&!peak)kickArc(c,.32*kick,ink)
   }
   if(!trace&&rush>.2)swoosh(c,hip,f.v*dir>0?-.11:PI,101,ink,.45*rush)
   if(!trace&&abs(f.v)>255&&hit>.28)swoosh(c,hip,PI,69,ink,.19)
   function arm(to){
     const elbow=bend(shoulder,to,30,1-down*.89)
-    stroke(c,[shoulder,elbow,to],thin?5.6:8,ink)
-    disk(c,to,thin?2.9:4.35,ink)
+    stroke(c,[shoulder,elbow,to],peak?7.6:thin?5.6:8,ink)
+    disk(c,to,peak?3.86:thin?2.9:4.35,ink)
   }
   function leg(to,near){
     if(thin&&!down)to=shift(to,0,1.4)
     let knee=bend(hip,to,42,-1)
     if(!near&&low)knee=mix(knee,[hip[0]+21,-7],ease(low/.77))
-    const toe=shift(to,thin?5:near?9:7,near?kick*3:0)
-    stroke(c,[hip,knee,to,toe],thin?5.95:8.35,ink)
+    const toe=peak?to:shift(to,thin?5:near?9:7,near?kick*3:0)
+    stroke(c,[hip,knee,to,toe],peak?8.2:thin?5.95:8.35,ink)
   }
   leg(back,false);arm(guardFist)
-  stroke(c,[hip,shoulder,head],thin?6.55:9.15,ink)
+  stroke(c,[hip,shoulder,head],peak?9.0:thin?6.55:9.15,ink)
   leg(front,true);arm(lead)
-  disk(c,head,thin?14.7:15,ink)
+  disk(c,head,peak?15.65:thin?14.7:15,ink)
   if(!trace&&guard>.38){
     c.globalAlpha=guard*.62;c.strokeStyle=ink;c.lineWidth=2
     c.beginPath();c.arc(12,-106,49,-.91,.65);c.stroke()
@@ -161,9 +189,9 @@ export function drawActor(c,f,time,x,y,s,dir,gap=254,trace=false,thin=false){
   c.restore()
 }
 // A short contact flash, expanding ring and directional ink slashes.
-export function strike(list,x,y,dir,guarded,big,thin=false){
+export function strike(list,x,y,dir,guarded,big,thin=false,parry=false){
   const size=(guarded?.63:big?1.24:1)*(thin?.72:1)
-  list.push({kind:'burst',x,y,size,dir,life:.20,guarded})
+  list.push({parry,kind:'burst',x,y,size,dir,life:.20,guarded})
   for(let i=0;i<(guarded?5:thin?9:15);i++){
     const angle=(Math.random()-.5)*2.46+(i%4===0?PI:0),v=(182+Math.random()*310)*size
     list.push({x,y,vx:dir*cos(angle)*v,vy:sin(angle)*v,len:9+Math.random()*25,
@@ -191,6 +219,16 @@ export function effects(c,items,project,floor,s,dt){
       c.globalAlpha=(1-u)**1.5
       c.lineWidth=3*(1-u)+.25;c.strokeStyle=p.guarded?'#222':'#fff'
       c.beginPath();c.arc(0,0,12+62*Math.sqrt(u),0,2*PI);c.stroke()
+      if(p.parry){
+        c.strokeStyle='#121212'
+        for(let j=0;j<3;j++){
+          c.beginPath();c.lineWidth=(3-j)*1.45
+          c.arc(0,0,(16+40*u)*(1+j*.33),-.56+j*.08,3.7+j*.86)
+          c.stroke()
+        }
+        c.rotate(-.85)
+        solid(c,[[-95,0],[0,-3],[95,0],[0,3]],'#111')
+      }
       if(!p.guarded&&u<.66){
         let flash=[]
         for(let k=0;k<24;k++){

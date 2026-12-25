@@ -99,7 +99,121 @@ function yard(c,w,h,floor){
 }
 
 // The skyline is painted once per resize. The fighting lane stays clear.
-export function paint(c,w,h,floor,scale,plain=false,flat=false){
+// A fixed monochrome ink wash. The drawing is cached on the background canvas.
+function summit(c,w,h,floor) {
+  let seed=7463
+  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const tone=(n,a=1)=>'rgba('+n+','+n+','+n+','+a+')'
+  const size=Math.min(w/1080,h/680)
+  const sky=c.createLinearGradient(0,0,0,floor)
+  sky.addColorStop(0,'#ededed');sky.addColorStop(.44,'#fafafa');sky.addColorStop(1,'#fefefe')
+  c.fillStyle=sky;c.fillRect(0,0,w,h)
+  function poly(fill,...pts){
+    c.beginPath();c.moveTo(...pts[0])
+    for(const p of pts.slice(1))c.lineTo(...p)
+    c.closePath();c.fillStyle=fill;c.fill()
+  }
+  function line(fill,width,...pts){
+    c.beginPath();c.moveTo(...pts[0])
+    for(const p of pts.slice(1))c.lineTo(...p)
+    c.strokeStyle=fill;c.lineWidth=width;c.stroke()
+  }
+  function temple(x,y,s){
+    c.save();c.translate(x,y);c.scale(s,s)
+    const color='#858585'
+    line(color,1, [0,0],[0,124])
+    for(let k=0;k<5;k++){
+      const b=k*18,r=32-k*3.2
+      const roof=b+10
+      poly(color,[-r*.57,b-1],[-r*.52,roof+2],[r*.52,roof+2],[r*.57,b-1])
+      for(let j=-2;j<=2;j++){
+        const a=j*4
+        poly('#aaa',[a-1,b+1],[a+1,b+1],[a+1,b+7],[a-1,b+7])
+      }
+      c.beginPath();c.moveTo(-r,roof+4)
+      c.quadraticCurveTo(-r*.68,roof,0,roof+(k===4?22:13))
+      c.quadraticCurveTo(r*.68,roof,r,roof+4)
+      c.lineTo(r*.73,roof-.6);c.lineTo(-r*.73,roof-.6)
+      c.closePath();c.fillStyle=color;c.fill()
+      line(color,1.5,[-r*.74,b-1],[r*.74,b-1])
+    }
+    for(let k=0;k<6;k++)line(color,1.2,[-3+k*.34,104+2*k],[3-k*.34,104+2*k])
+    c.restore()
+  }
+  function pine(x,y,s,shade){
+    c.save();c.translate(x,y);c.scale(s,s)
+    const lean=rnd()*9-4
+    poly(shade,[-.8,-1],[lean,30],[1.4,-1])
+    for(let i=0;i<13;i++){
+      const a=5+i*1.9,l=(rnd()+.55)*(26-a)*.31*(i%2?1:-1),t=lean*a/30
+      poly(shade,[t,a+5],[t+l*.8,a+1],[t+l,a+2],[t+.8*l,a-.7],[t,a-.9])
+    }
+    c.restore()
+  }
+  c.save();c.translate(0,floor);c.scale(w/1200,-size)
+  // Ridge heights are midpoint-displaced at several scales. Keep the centre
+  // low and let the layers dissolve into the haze behind the fighters.
+  function ridge(points,n,snow,trees){
+    const edge=[]
+    function segment([x,y],[u,v],noise){
+      if(u-x<=1){edge.push([x,y]);return}
+      const mid=[(x+u)/2,(y+v)/2+noise*(rnd()-.5)]
+      segment([x,y],mid,noise*.62);segment(mid,[u,v],noise*.62)
+    }
+    for(let k=1;k<points.length;k++)segment(points[k-1],points[k],Math.min(42,.49*(points[k][0]-points[k-1][0])))
+    edge.push(points.at(-1))
+    c.save()
+    const g=c.createLinearGradient(0,0,0,snow)
+    g.addColorStop(0,tone(252));g.addColorStop(.33,tone(n+(249-n)*.55));g.addColorStop(1,tone(n))
+    poly(g,[0,-2],...edge,[1200,-2])
+    c.clip()
+    for(let k=0;k<265;k++){
+      const [x,y]=edge[Math.floor(rnd()*edge.length)]
+      const a=5+rnd()*32,drift=(x<600?-1:1)*rnd()*72
+      poly(rnd()<.48?'#ffffff20':'#00000005',[x,y+10],[x+a,y-12],[x+drift,y-22-rnd()*80])
+    }
+    c.restore()
+    if(trees)for(const [x,y] of edge){
+      if(rnd()<.18&&(x<234||x>988)&&y>13)pine(x,y-3,(.11+rnd()**3*.88)*trees,tone(n+15,.79))
+    }
+  }
+  c.save()
+  const portrait=w<h
+  c.translate(portrait?942:906,portrait?Math.min(floor/size*.5,631):205)
+  c.scale(1200*size/w,1)
+  c.beginPath();c.arc(0,0,portrait?132:69,0,Math.PI*2);c.fillStyle='#e2e2e2';c.fill()
+  c.restore()
+  ridge([[0,254],[87,203],[146,196],[214,133],[305,175],[339,166],[455,72],[590,53],[727,92],[802,83],[930,183],[1023,152],[1162,263],[1200,235]],220,205,0)
+  ridge([[0,172],[71,149],[142,165],[242,97],[320,111],[458,42],[638,25],[737,57],[821,43],[920,110],[1016,179],[1091,111],[1200,182]],197,149,0)
+  temple(122,125,.87)
+  ridge([[0,121],[38,139],[82,127],[128,127],[168,122],[176,96],[208,88],[280,28],[550,3],[785,12],[858,20],[935,52],[978,57],[1050,99],[1120,113],[1200,173]],145,136,.8)
+  ridge([[0,85],[57,61],[89,33],[204,11],[303,3],[780,0],[946,6],[1041,18],[1124,60],[1200,80]],104,82,1.65)
+  if(portrait){
+    c.save()
+    c.translate(772,Math.min(floor/size*.5,631)+24)
+    for(const [x,y,s] of [[0,-60,2.4],[80,-9,1.5],[-81,6,1.76],[155,48,.98],[46,46,.83]]){
+      poly('#828282',[x-13*s,y+6*s],[x-6*s,y+5*s],[x,y],[x+7*s,y+4*s],[x+12*s,y+5*s],[x,y-2*s])
+    }
+    c.restore()
+  }
+  for(const [x,y,s] of [[226,219,.72],[251,210,.48],[263,243,.51],[277,223,.57],[301,237,.3],[281,252,.25],[989,210,.45],[1022,226,.7],[1053,228,.29]]){
+    const a=1+5*rnd()
+    poly('#727272',[x-13*s,y+a*s],[x-6*s,y+(a-.4)*s],[x,y],[x+6*s,y+5*s],[x+13*s,y+6*s],[x+5*s,y+3*s],[x,y-2*s])
+  }
+  c.restore()
+  const stop=Math.round(floor)
+  const paper=c.createLinearGradient(0,stop,0,h)
+  paper.addColorStop(0,'#d4d4d4');paper.addColorStop(.32,'#e7e7e7');paper.addColorStop(1,'#efefef')
+  c.fillStyle=paper;c.fillRect(0,stop,w,h-stop)
+  c.fillStyle='#101010';c.fillRect(0,stop,w,Math.max(2,size*4))
+  for(let i=0;i<320;i++){
+    const x=rnd()*w,y=stop+size*(rnd()**2*14+2),d=(5+rnd()**4*154)*size
+    poly(tone(12,.17+rnd()*.48),[x-d,y],[x,y-size*rnd()*2.3],[x+rnd()*d,y+size*.81])
+  }
+}
+
+export function paint(c,w,h,floor,scale,plain=false,flat=false,peak=false){
+  if(peak)return summit(c,w,h,floor)
   c.save()
   const color=n=>'rgb('+n+','+n+','+n+')'
   function box(x,y,width,height,tone){

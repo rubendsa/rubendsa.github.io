@@ -4,7 +4,7 @@ export const limit=372, tick=1/120
 const {abs,min,max,sign,random}=Math
 const clamp=x=>min(limit,max(-limit,x))
 function create(id){
-  return {id,x:id?127:-127,y:0,v:0,vy:0,hp:100,left:0,duration:0,stun:0,guard:false,block:0,ko:0,phase:id*1.5,swing:0,hit:false,delay:0,plan:0,combo:0,comboTime:0,punches:0,style:0,dash:0,cooldown:0,jumpGate:false}
+  return {id,x:id?127:-127,y:0,v:0,vy:0,hp:100,left:0,duration:0,stun:0,recoil:0,guard:false,block:0,parry:0,guardLock:0,counter:0,ko:0,phase:id*1.5,swing:0,hit:false,delay:0,plan:0,combo:0,comboTime:0,punches:0,style:0,dash:0,cooldown:0,jumpGate:false}
 }
 export function inputs(a,b){
   return [abs(a.x-b.x)/550,abs(a.x)/limit,abs(b.x)/limit,a.hp/100,b.hp/100,b.swing===4?.5:b.swing===5?1:0,b.y>0?1:0,b.guard?1:0]
@@ -27,7 +27,9 @@ function plan(f,m){
 }
 function attack(f,m,gap){
   // The seven policy actions stay unchanged. A successful jab opens a follow-up.
-  f.style=m===4?f.punches:0
+  f.riposte=f.counter>0
+  f.counter=0
+  f.style=m===4?(f.riposte?2:f.punches):0
   // Kick adapts to the distance. This preserves all seven action labels.
   f.sweep=m===5&&!f.y&&f.punches>0&&gap<180
   f.fly=m===5&&!f.sweep&&(f.y>0||gap>145&&gap<239)
@@ -35,7 +37,7 @@ function attack(f,m,gap){
     if(!f.y)f.vy=307
     f.v=(f.id?-1:1)*414
   }
-  f.swing=m;f.duration=m===4?[.254,.244,.39][f.style]:f.fly?.536:f.sweep?.39:.455;f.left=f.duration;f.hit=false;f.guard=false
+  f.swing=m;f.duration=m===4?(f.riposte?.268:[.254,.244,.39][f.style]):f.fly?.536:f.sweep?.39:.455;f.left=f.duration;f.hit=false;f.guard=false
 }
 function move(a,b,input,dt,signal){
   let face=a.id?-1:1,blocked=a.stun>0
@@ -43,7 +45,13 @@ function move(a,b,input,dt,signal){
   a.comboTime-=dt;if(a.comboTime<=0){a.combo=0;a.punches=0}
   a.cooldown=max(0,a.cooldown-dt);a.dash=max(0,a.dash-dt)
   if(a.swing && (a.left-=dt)<=0){a.swing=0;a.hit=false}
+  // Only the leading edge of a guard can deflect a strike. Holding it
+  // still blocks, but mashing it cannot renew the window every tick.
+  const guarding=a.guard
   a.guard=false
+  a.guardLock=max(0,a.guardLock-dt)
+  a.counter=max(0,a.counter-dt)
+  a.parry=max(0,a.parry-dt)
   if(!blocked){
     let q=0
     let act=input?input.act:a.plan
@@ -53,7 +61,10 @@ function move(a,b,input,dt,signal){
     }
     if(a.dash&&act>=3&&a.dash<.085){a.dash=0;a.v*=.36}
     if(!a.swing&&!a.dash){
-      if(act===6 && !a.y)a.guard=true
+      if(act===6 && !a.y){
+        a.guard=true
+        if(!guarding&&!a.guardLock){a.parry=.083;a.guardLock=.52}
+      }
       else if(act===4||act===5)attack(a,act,abs(a.x-b.x))
       else{
         if(act===3&&!a.y&&!a.jumpGate){a.vy=462;a.jumpGate=true}
@@ -79,6 +90,7 @@ function move(a,b,input,dt,signal){
     a.y=0;a.vy=0
   }
   a.phase+=a.v*dt*.046*face
+  if(!a.guard)a.parry=0
   a.block+=((a.guard?1:0)-a.block)*.27
 }
 function contact(a,b){
@@ -140,12 +152,21 @@ export class Match {
     let collisions=[contact(a,b),contact(b,a)].filter(Boolean)
     for(let {a:src,b:dst,strong,rise,sweep,guarded} of collisions){
       let dir=src.id?-1:1
-      dst.hp=max(0,dst.hp-(guarded?(strong?3:1):strong?16:10))
-      dst.dash=0
+      if(guarded&&dst.parry>0){
+        dst.parry=0;dst.counter=.40
+        src.swing=0;src.left=0;src.plan=0;src.delay=0;src.recoil=src.stun=.305;src.tripped=false
+        src.combo=0;src.punches=0;src.v=-dir*142
+        dst.v=0;dst.block=1
+        this.hitStop=.093
+        this.signal('parry',{x:dst.x-32*dir,y:-dst.y-(sweep?23:113),dir})
+        continue
+      }
+      dst.hp=max(0,dst.hp-(guarded?(strong?3:1):src.riposte?20:strong?16:10))
+      dst.dash=0;dst.counter=0
       dst.v=dir*(guarded?117:rise?427:strong?555:315)
       src.v=-dir*(guarded?96:64)
       if(!guarded){
-        dst.stun=rise?.345:sweep?.38:strong?.245:.168
+        dst.recoil=dst.stun=rise?.345:sweep?.38:strong?.245:.168
         dst.tripped=sweep
         dst.combo=0;dst.punches=0
         dst.swing=0;dst.left=0;dst.hit=false;dst.plan=0;dst.delay=0
@@ -154,7 +175,7 @@ export class Match {
         src.punches=src.swing===4?(src.style+1)%3:0
       }else{src.punches=0;src.combo=0}
       this.hitStop=guarded?.028:rise?.086:strong?.064:.043
-      this.signal('hit',{x:dst.x-21*dir,y:-dst.y-(sweep?23:strong?106:114),dir,strong,rise,sweep,fly:src.fly,guarded,combo:src.combo})
+      this.signal('hit',{x:dst.x-21*dir,y:-dst.y-(sweep?23:strong?106:114),dir,strong,rise,sweep,fly:src.fly,riposte:src.riposte,guarded,combo:src.combo})
     }
     if(a.hp===0||b.hp===0||this.clock<=0){
       this.end=true;this.signal('over',{winner:sign(a.hp-b.hp),ko:this.clock>0})

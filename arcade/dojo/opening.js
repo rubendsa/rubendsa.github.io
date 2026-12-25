@@ -77,13 +77,13 @@ function pose(keys,f){
     d*t*(1-t)*((1-t)*tangent(i-1,j)-t*tangent(i,j)))
 }
 
-function rig(c,color,side,[,x,y,lean,neck,arm,wrist,lead,fist,bx,by,fx,fy,heel,toe],thin){
+function rig(c,color,side,[,x,y,lean,neck,arm,wrist,lead,fist,bx,by,fx,fy,heel,toe],thin,peak){
   c.save();c.scale(side,1)
   function bone(p,angle,len){
     return [p[0]+Math.sin(angle*rad)*len,p[1]+Math.cos(angle*rad)*len]
   }
   function stroke(size,...points){
-    c.lineWidth=thin?size*.685:size;c.beginPath();c.moveTo(...points[0])
+    c.lineWidth=peak?size*.94:thin?size*.685:size;c.beginPath();c.moveTo(...points[0])
     for(const p of points.slice(1))c.lineTo(...p)
     c.stroke()
   }
@@ -96,7 +96,7 @@ function rig(c,color,side,[,x,y,lean,neck,arm,wrist,lead,fist,bx,by,fx,fy,heel,t
     const tip=bone([u,v],90-angle,thin?5:9)
     tip[1]=Math.max(4,tip[1])
     if(thin){tip[1]=Math.max(2.85,tip[1]-1.15);v-=1.15}
-    stroke(8.7,hip,[x+a/2-b*k,y+b/2+a*k],[u,v],tip)
+    stroke(8.7,hip,[x+a/2-b*k,y+b/2+a*k],[u,v],peak?[u,v]:tip)
   }
   function hand(a,b){
     const elbow=bone(shoulder,180-a,33.5)
@@ -105,7 +105,7 @@ function rig(c,color,side,[,x,y,lean,neck,arm,wrist,lead,fist,bx,by,fx,fy,heel,t
   leg(bx,by,heel);hand(arm,wrist)
   stroke(9.6,hip,shoulder,head)
   leg(fx,fy,toe);hand(lead,fist)
-  c.beginPath();c.arc(...head,thin?14.7:15.6,0,Math.PI*2);c.fill()
+  c.beginPath();c.arc(...head,peak?15.65:thin?14.7:15.6,0,Math.PI*2);c.fill()
   c.restore()
 }
 
@@ -162,10 +162,10 @@ function shade(c,x,r,alpha){
   c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()
 }
 
-export function faceoff(c,w,h,floor,pulse,thin=false){
-  const s=thin?Math.min(w/384,h*.00226,(floor-h*.261)/216):Math.min(w/386,h*.00233,(floor-h*.228)/211)
+export function faceoff(c,w,h,floor,pulse,thin=false,peak=false){
+  const s=peak?Math.min(w/362,h*.00255,(floor-h*.247)/203):thin?Math.min(w/384,h*.00226,(floor-h*.261)/216):Math.min(w/386,h*.00233,(floor-h*.228)/211)
   if(!(s>0))return
-  const f=thin?(pulse*75+39)%276:pulse*60%310,a=pose(ink,f),b=pose(ash,f)
+  const f=peak?(pulse*61+12)%286:thin?(pulse*75+39)%276:pulse*60%310,a=pose(ink,f),b=pose(ash,f)
   const fade=(low,high)=>Math.min(1,Math.max(0,(f-low)/(high-low)))
   c.save()
   c.translate(w/2,floor);c.scale(s,-s)
@@ -226,7 +226,20 @@ export function faceoff(c,w,h,floor,pulse,thin=false){
       c.restore()
     }
   }
-  rig(c,grey,-1,b,thin);rig(c,black,1,a,thin)
+  if(peak&&(f>234||f<68)){
+    const intensity=f<68?1-fade(60,68):fade(234,250)
+    c.save();c.globalAlpha=.48*intensity
+    // A crescent traced by the striking foot at full extension.
+    for(let i=0;i<3;i++){
+      c.beginPath()
+      c.moveTo(40,120+i*3)
+      c.quadraticCurveTo(-79,151+i*9,-164-i*12,53)
+      c.quadraticCurveTo(-73,140+i*11,40,120+i*3)
+      c.fillStyle='#151515';c.fill()
+    }
+    c.restore()
+  }
+  rig(c,grey,-1,b,thin,peak);rig(c,black,1,a,thin,peak)
   if(f>=164&&f<184)star(c,35,119,thin?.51:.77,fade(172,184))
   if(f>=250||f<73)star(c,40,122,thin?.63:1,f>=250?0:fade(60,73))
   c.restore()

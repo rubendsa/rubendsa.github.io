@@ -1,7 +1,7 @@
-import {faceoff} from './opening.js?v=5'
-import {paint} from './landscape.js?v=5'
-import {drawActor,strike,effects,scuff} from './actors.js?v=5'
-import {Match,moves,tick,limit} from './match.js?v=5'
+import {faceoff} from './opening.js?v=6'
+import {paint} from './landscape.js?v=6'
+import {drawActor,strike,effects,scuff} from './actors.js?v=6'
+import {Match,moves,tick,limit} from './match.js?v=6'
 
 const {min,max,round,ceil,abs,random}=Math
 const $=id=>document.getElementById(id)
@@ -10,39 +10,42 @@ const bars=Array.from(document.querySelectorAll('.player')).map(e=>({health:e.qu
 const buttons=Array.from(document.querySelectorAll('[data-key]'))
 const keymap={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'jump',ArrowDown:'guard',KeyA:'left',KeyD:'right',KeyW:'jump',KeyS:'guard',KeyJ:'punch',KeyK:'kick'}
 const buffer=new Map()
+let parryUntil=0
 let lastStep='',stepTime=-1,dash=0,chainUntil=0,preview=0
 const keys=new Map(),store='stick-dojo-corrections-v1'
 let brain,match,phase='loading',automatic=false,stored=true,last=0,time=0,budget=0
 let floor,w,h,scale,center,zoom,shake=0,until=0,particles=[],finished=0,expiry=0
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
-let stage='line',city='street',plain=true
-const stageKey='stick-dojo-stage-v5'
+let stage='summit',alternate='line',plain=true
+const stageKey='stick-dojo-stage-v6'
 try{
   const chosen=localStorage.getItem(stageKey)
-  if(['line','street','roof'].includes(chosen))stage=chosen
-  if(localStorage.getItem('stick-dojo-city')==='roof')city='roof'
+  if(['summit','line','street','roof'].includes(chosen))stage=chosen
+  const lastStage=localStorage.getItem('stick-dojo-alternate')
+  if(['line','street','roof'].includes(lastStage))alternate=lastStage
 }catch{}
 function setStage(value,save=true){
   stage=value
   plain=stage!=='roof'
-  if(stage!=='line')city=stage
+  if(stage!=='summit')alternate=stage
   if(save)try{
     localStorage.setItem(stageKey,stage)
-    localStorage.setItem('stick-dojo-city',city)
+    localStorage.setItem('stick-dojo-alternate',alternate)
   }catch{}
   $('stage').value=stage
-  const name=stage==='line'?(city==='street'?'Use street arena':'Use rooftop arena'):'Use grey floor'
+  const name=stage==='summit'?{line:'Use grey floor',street:'Use street arena',roof:'Use rooftop arena'}[alternate]:'Use summit arena'
   $('arena').title=name
   $('arena').setAttribute('aria-label',name)
-  $('arena').setAttribute('aria-pressed',String(stage!=='line'))
+  $('arena').setAttribute('aria-pressed',String(stage!=='summit'))
   document.body.classList.toggle('classic',stage==='street')
-  document.body.classList.toggle('line',stage==='line')
+  document.body.classList.toggle('line',stage==='line'||stage==='summit')
+  document.body.classList.toggle('summit',stage==='summit')
   $('versus').hidden=phase!=='ready'||plain
   shake=0
   resize()
 }
 $('stage').onchange=()=>setStage($('stage').value)
-$('arena').onclick=()=>setStage(stage==='line'?city:'line')
+$('arena').onclick=()=>setStage(stage==='summit'?alternate:'summit')
 function resize(){
   const ratio=min(2.25,devicePixelRatio)
   w=ring.clientWidth;h=ring.clientHeight
@@ -52,7 +55,7 @@ function resize(){
   for(let c of [ring,$('land')]){
     c.width=round(w*ratio);c.height=round(h*ratio)
   }
-  paint(bg,ring.width,ring.height,floor*ratio,scale*ratio,plain,stage==='line')
+  paint(bg,ring.width,ring.height,floor*ratio,scale*ratio,plain,stage==='line',stage==='summit')
   ctx.setTransform(ratio,0,0,ratio,0,0)
   zoom=scale
 }
@@ -149,7 +152,7 @@ function reset(){
   match=new Match(brain,signal)
   match.useLessons=$('trained').checked
   particles=[];until=0;shake=0;finished=0;budget=0;preview=0
-  $('chain').hidden=true
+  $('chain').hidden=true;$('parry').hidden=true
   $('fight').firstChild.textContent='Fight'
   $('note').innerHTML=matchMedia('(pointer: coarse)').matches
     ? 'Fight as Black. Tap Teach Grey to coach your rival.'
@@ -209,17 +212,29 @@ function signal(event,d){
     $('decision').textContent=(d.influence>=.5?'Learned':'Base')+' / '+moves[d.move]
   }else if(event==='dash'||event==='land'){
     if(stage!=='line'&&!reduced.matches)scuff(particles,d.x,d.dir,event==='dash')
+  }else if(event==='parry'){
+    strike(particles,d.x,d.y,-d.dir,false,true,false,true)
+    $('chain').hidden=true
+    const tag=$('parry')
+    tag.classList.toggle('rival',d.dir>0)
+    tag.textContent=d.dir>0?'Grey parries':'Parry!'
+    tag.hidden=false;parryUntil=time+.48
   }else if(event==='hit'){
+    if(d.riposte){
+      $('parry').textContent='Counter!'
+      $('parry').classList.toggle('rival',d.dir<0)
+      $('parry').hidden=false;parryUntil=time+.57
+    }
     if(!plain)shake=d.guarded?1:d.strong?5:3
     strike(particles,d.x,d.y,d.dir,d.guarded,d.strong,stage==='line')
-    $('chain').hidden=d.guarded||d.combo<2
+    $('chain').hidden=d.guarded||d.combo<2||d.riposte
     if(!$('chain').hidden){
       $('chain').classList.toggle('rival',d.dir<0)
       $('chain').firstElementChild.textContent=d.combo
       chainUntil=time+.62
     }
   }else if(event==='over'){
-    switchTo('over');$('chain').hidden=true
+    switchTo('over');$('chain').hidden=true;$('parry').hidden=true
     $('banner').firstElementChild.textContent=d.ko?'Knockout':'Time'
     $('banner').lastElementChild.textContent=d.winner===0?'Draw':d.winner===1?'Black wins':'Grey wins'
     $('fight').firstChild.textContent='Rematch'
@@ -247,7 +262,8 @@ function press(id,name){
     buffer.delete(name==='left'?'right':'left')
   }
   keys.set(id,name)
-  buffer.set(name,time+(.09))
+  // A quick tap during the contact freeze must reach the next playable tick.
+  buffer.set(name,time+.09+max(0,match.hitStop))
   buttons.forEach(b=>b.classList.toggle('down',[...keys.values()].includes(b.dataset.key)))
 }
 function lift(id){
@@ -292,14 +308,14 @@ function controls(){
   const impulse=dash
   if(!match.hitStop)dash=0
   return {dash:impulse,walk:Number(active.has('right'))-Number(active.has('left')),
-    act:active.has('guard')?6:active.has('kick')?5:active.has('punch')?4:active.has('jump')?3:0}
+    act:active.has('guard')&&!(match.players[0].counter>0&&(active.has('punch')||active.has('kick')))?6:active.has('kick')?5:active.has('punch')?4:active.has('jump')?3:0}
 }
 function draw(dt){
   if(!(scale>0))return
   ctx.clearRect(0,0,w,h)
   if(plain&&phase==='ready'){
     preview+=dt
-    faceoff(ctx,w,h,floor,reduced.matches?0:preview,stage==='line')
+    faceoff(ctx,w,h,floor,reduced.matches?0:preview,stage==='line',stage==='summit')
     return
   }
   const [a,b]=match.players
@@ -349,7 +365,7 @@ function draw(dt){
       }
     }
   }
-  for(const f of order)drawActor(ctx,f,time,project(f.x),floor,zoom,f.id?-1:1,b.x-a.x,false,stage==='line')
+  for(const f of order)drawActor(ctx,f,time,project(f.x),floor,zoom,f.id?-1:1,b.x-a.x,false,stage==='line',stage==='summit')
   effects(ctx,particles,project,floor,zoom,dt)
   ctx.restore()
   particles=particles.filter(p=>p.life>0)
@@ -361,6 +377,7 @@ function frame(now){
   if(phase==='teaching')dt=0
   time+=dt
   if(until<time)$('toast').hidden=true
+  if(parryUntil<time)$('parry').hidden=true
   if(chainUntil<time)$('chain').hidden=true
   if(phase==='fight'){
     budget+=dt

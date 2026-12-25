@@ -343,3 +343,39 @@ h1 i{font-style:normal}
   .line .keys button{min-width:0}
   .line[data-phase=ready] h1{top:20svh}
 }
+
+/* Summit. The fighters, headline and foreground use solid printer's black. */
+.summit{--sky:#f7f7f7}
+.summit[data-phase=ready] h1{font-size:clamp(39px,min(12svh,16.6vw),170px);top:16svh;transform:translate(-50%,-50%) rotate(-4deg);gap:.13em}
+.summit[data-phase=ready] h1 span{transform:skew(-13deg);letter-spacing:-.015em;filter:drop-shadow(.028em .032em 0 #fff)}
+.summit[data-phase=ready] h1:before,.summit[data-phase=ready] h1:after{height:.28em;width:min(9.2vw,1.27em);clip-path:polygon(0 24%,100% 13%,94% 48%,22% 76%,91% 66%,87% 83%,0 100%,78% 54%,0 46%,43% 33%)}
+.summit[data-phase=ready] h1:after{transform:rotate(180deg) skew(-15deg)}
+.summit .player b{margin-inline:3px;font:clamp(16px,3.45svh,42px)/.96 Headline,sans-serif;transform:skew(-10deg);letter-spacing:.02em}
+.summit .player .meter{margin-inline:4px;transform:skew(-18deg);box-shadow:0 0 0 1.6px #fff,0 0 0 3px #111;background:#e3e3e3}
+.summit .player:last-child .meter{transform:skew(18deg)}
+.summit .meter:after{display:block;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#ffffff73 calc(10% - 1px) 10%)}
+.summit .timer{background:#080808;color:white;clip-path:polygon(0 0,100% 0,84% 94%,12% 100%)}
+.summit .timer #clock{font-size:clamp(24px,4.6svh,58px);padding:.09em .24em .21em;color:white}
+.summit .logline{top:calc(var(--header) + clamp(16px,3.45svh,42px) + clamp(10px,1.8svh,20px) + 16px)}
+.summit #base .cta,.summit #base #watch{transform:skew(-9deg);border-radius:0}
+.summit #base .cta>span{transform:skew(3deg)}
+.summit #base #watch{background:#ffffff4d}
+.summit #base #watch:hover{background:#fff}
+.summit .keys button,.summit #choices button{background:#fafafa;border:1.5px solid #222;border-bottom:4px solid #101010;border-radius:0}
+.summit .keys button.down,.summit #choices button.predicted{background:#080808;color:#fff}
+.summit #banner b{transform:skew(-10deg) rotate(-4deg);text-shadow:3px 3px 0 white}
+#parry{position:absolute;top:24%;left:7%;font:clamp(20px,5svh,64px)/1 Headline,sans-serif;transform:rotate(-7deg) skew(-12deg);text-shadow:2px 2px white;text-transform:uppercase}
+#parry.rival{right:7%;left:auto;color:#505050}
+@media(max-width:820px) and (orientation:portrait){
+ .summit[data-phase=ready] h1{top:18svh}
+ .summit .timer #clock{font-size:clamp(22px,7vw,36px)}
+ .summit .player b{font-size:clamp(17px,4.9vw,26px)}
+ .summit .logline{top:calc(var(--header) + clamp(17px,4.9vw,26px) + clamp(11px,1.8svh,21px) + 18px)}
+}
+@media(max-height:600px) and (orientation:landscape){
+ .summit[data-phase=ready] h1{top:19.5svh;font-size:min(11svh,12vw)}
+ .summit .player b{font-size:14px}
+ .summit .logline{top:calc(var(--header) + 31px)}
+ .summit .timer #clock{font-size:21px}
+ #parry{top:34%;font-size:16px}
+}
